@@ -7,13 +7,13 @@
 <style>
   html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,Arial,sans-serif;user-select:none;-webkit-user-select:none}
   #stage{position:absolute;left:50%;top:50%;width:960px;height:540px;transform-origin:0 0}
-  #game{position:relative;width:960px;height:540px;overflow:hidden;background:url(assets/Background.png) 0 0/960px 540px;image-rendering:pixelated}
+  #game{position:relative;width:960px;height:540px;overflow:hidden;background:url(Background/Bright/Background.png) 0 0/960px 540px;image-rendering:pixelated}
   #world{position:absolute;left:0;top:0;width:960px;will-change:transform}
   .tile{position:absolute;width:64px;height:64px;image-rendering:pixelated}
-  #player{position:absolute;width:64px;height:64px;background:url(assets/marker_statue1.png);image-rendering:pixelated;transform-origin:32px 32px}
-  #chest{position:absolute;width:64px;height:64px;background:url(assets/chest.png);image-rendering:pixelated}
-  #lava{position:absolute;left:0;width:960px;height:700px;background:url(assets/lava_tile2.png) 0 0/64px 64px;image-rendering:pixelated;box-shadow:0 -14px 40px 6px rgba(255,90,0,.55)}
-  #lava::before{content:"";position:absolute;left:0;right:0;top:-6px;height:64px;background:url(assets/lava_tile1.png) 0 0/64px 64px repeat-x;animation:wave 3s linear infinite}
+  #player{position:absolute;width:64px;height:64px;background:url(Details/marker_statue1.png);image-rendering:pixelated;transform-origin:32px 32px}
+  #chest{position:absolute;width:64px;height:64px;background:url(Details/chest.png);image-rendering:pixelated}
+  #lava{position:absolute;left:0;width:960px;height:700px;background:url(Tiles_lava/lava_tile2.png) 0 0/64px 64px;image-rendering:pixelated}
+  #lava::before{content:"";position:absolute;left:0;right:0;top:-6px;height:64px;background:url(Tiles_lava/lava_tile1.png) 0 0/64px 64px repeat-x;animation:wave 3s linear infinite}
   @keyframes wave{to{background-position:64px 0}}
   #hud{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:20px;text-shadow:0 2px 4px #000;z-index:5}
   #msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.6);color:#fff;text-align:center;z-index:10}
@@ -44,13 +44,13 @@ const world=document.getElementById('world'),playerEl=document.getElementById('p
       lavaEl=document.getElementById('lava'),chestEl=document.getElementById('chest'),
       hud=document.getElementById('h'),msg=document.getElementById('msg');
 
-// fit to window!!!
+// fit to window
 function fit(){const s=Math.min(innerWidth/W,innerHeight/VH),st=document.getElementById('stage');
   st.style.transform=`scale(${s})`;st.style.left=(innerWidth-W*s)/2+'px';st.style.top=(innerHeight-VH*s)/2+'px';}
 addEventListener('resize',fit);fit();
 document.getElementById('stage').style.marginLeft='0';document.getElementById('stage').style.marginTop='0';
 
-//
+// ---- Level: a zig-zag staircase of platforms; top one holds the chest ----
 const SURF=13;                       // solid top inside a rock tile image
 const platforms=[];
 platforms.push({x:0,y:2920,n:15});   // ground
@@ -61,7 +61,7 @@ goalP.y=120; platforms.push(goalP);
 for(const p of platforms){
   for(let i=0;i<p.n;i++){
     const t=document.createElement('img');t.className='tile';
-    t.src='assets/tile'+(p.n===1?2:i===0?1:i===p.n-1?3:2)+'.png';
+    t.src='Tiles_rock/tile'+(p.n===1?2:i===0?1:i===p.n-1?3:2)+'.png';
     t.style.left=(p.x+i*T)+'px';t.style.top=p.y+'px';world.insertBefore(t,chestEl);
   }
   p.top=p.y+SURF;p.w=p.n*T;
@@ -69,7 +69,7 @@ for(const p of platforms){
 const chest={x:goalP.x+64,y:goalP.y+SURF-(49)}; // chest art bottom is at y=49 of tile
 chestEl.style.left=chest.x+'px';chestEl.style.top=chest.y+'px';
 
-// ---- Player mechs ----
+// ---- Player ----
 const P={x:0,y:0,vx:0,vy:0,w:28,h:58,ox:18,oy:2,on:false,face:1};
 const SPEED=270,JUMP=740,GRAV=2000;
 let lavaY,lavaSpeed,state,startY;
