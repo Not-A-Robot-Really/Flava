@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Floor Is Lava!</title>
+<style>
+  html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,Arial,sans-serif;user-select:none;-webkit-user-select:none}
+  #stage{position:absolute;left:50%;top:50%;width:960px;height:540px;transform-origin:0 0}
+  #game{position:relative;width:960px;height:540px;overflow:hidden;background:url(assets/Background.png) 0 0/960px 540px;image-rendering:pixelated}
+  #world{position:absolute;left:0;top:0;width:960px;will-change:transform}
+  .tile{position:absolute;width:64px;height:64px;image-rendering:pixelated}
+  #player{position:absolute;width:64px;height:64px;background:url(assets/marker_statue1.png);image-rendering:pixelated;transform-origin:32px 32px}
+  #chest{position:absolute;width:64px;height:64px;background:url(assets/chest.png);image-rendering:pixelated}
+  #lava{position:absolute;left:0;width:960px;height:700px;background:url(assets/lava_tile2.png) 0 0/64px 64px;image-rendering:pixelated;box-shadow:0 -14px 40px 6px rgba(255,90,0,.55)}
+  #lava::before{content:"";position:absolute;left:0;right:0;top:-6px;height:64px;background:url(assets/lava_tile1.png) 0 0/64px 64px repeat-x;animation:wave 3s linear infinite}
+  @keyframes wave{to{background-position:64px 0}}
+  #hud{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:20px;text-shadow:0 2px 4px #000;z-index:5}
+  #msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.6);color:#fff;text-align:center;z-index:10}
+  #msg h1{font-size:56px;margin:0 0 10px;text-shadow:0 3px 8px #000}
+  #msg p{font-size:22px;margin:4px}
+  button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:10px;background:#ff8c00;color:#fff;font-weight:700;cursor:pointer}
+  .pad{position:absolute;bottom:14px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-size:36px;display:none;align-items:center;justify-content:center;z-index:6;touch-action:none}
+  @media (pointer:coarse){.pad{display:flex}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="game">
+  <div id="world">
+    <div id="chest"></div>
+    <div id="player"></div>
+    <div id="lava"></div>
+  </div>
+  <div id="hud">Height: <span id="h">0</span>%</div>
+  <div id="msg"><h1 id="t"></h1><p id="s"></p><button id="again">Play again</button></div>
+  <div class="pad" id="bl" style="left:14px">◀</div>
+  <div class="pad" id="br" style="left:116px">▶</div>
+  <div class="pad" id="bj" style="right:14px">▲</div>
+</div></div>
+
+<script>
+const W=960,VH=540,WORLD_H=3100,T=64;
+const world=document.getElementById('world'),playerEl=document.getElementById('player'),
+      lavaEl=document.getElementById('lava'),chestEl=document.getElementById('chest'),
+      hud=document.getElementById('h'),msg=document.getElementById('msg');
+
+// fit to window
+function fit(){const s=Math.min(innerWidth/W,innerHeight/VH),st=document.getElementById('stage');
+  st.style.transform=`scale(${s})`;st.style.left=(innerWidth-W*s)/2+'px';st.style.top=(innerHeight-VH*s)/2+'px';}
+addEventListener('resize',fit);fit();
+document.getElementById('stage').style.marginLeft='0';document.getElementById('stage').style.marginTop='0';
+
+// ---- Level: a zig-zag staircase of platforms; top one holds the chest ----
+const SURF=13;                       // solid top inside a rock tile image
+const platforms=[];
+platforms.push({x:0,y:2920,n:15});   // ground
+const lefts=[100,350,600,350];
+for(let i=0;i<27;i++) platforms.push({x:lefts[i%4],y:2820-i*100,n:3});
+const goalP={x:380,y:2820-27*100,n:3}; // top block
+goalP.y=120; platforms.push(goalP);
+for(const p of platforms){
+  for(let i=0;i<p.n;i++){
+    const t=document.createElement('img');t.className='tile';
+    t.src='assets/tile'+(p.n===1?2:i===0?1:i===p.n-1?3:2)+'.png';
+    t.style.left=(p.x+i*T)+'px';t.style.top=p.y+'px';world.insertBefore(t,chestEl);
+  }
+  p.top=p.y+SURF;p.w=p.n*T;
+}
+const chest={x:goalP.x+64,y:goalP.y+SURF-(49)}; // chest art bottom is at y=49 of tile
+chestEl.style.left=chest.x+'px';chestEl.style.top=chest.y+'px';
+
+// ---- Player ----
+const P={x:0,y:0,vx:0,vy:0,w:28,h:58,ox:18,oy:2,on:false,face:1};
+const SPEED=270,JUMP=740,GRAV=2000;
+let lavaY,lavaSpeed,state,startY;
+function reset(){
+  P.x=450;P.y=platforms[0].top-P.h-P.oy;P.vx=P.vy=0;P.on=true;
+  lavaY=WORLD_H;lavaSpeed=24;state='play';startY=P.y;
+  msg.style.display='none';
+}
+reset();
+
+// ---- Input ----
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(e.code==='KeyR'||(e.code==='Enter'&&state!=='play'))reset();});
+addEventListener('keyup',e=>keys[e.code]=false);
+const hold=(id,c)=>{const b=document.getElementById(id);
+  ['pointerdown'].forEach(ev=>b.addEventListener(ev,e=>{keys[c]=true;e.preventDefault()}));
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[c]=false));};
+hold('bl','ArrowLeft');hold('br','ArrowRight');hold('bj','Space');
+document.getElementById('again').onclick=reset;
+
+function finish(win){
+  state=win?'win':'lose';
+  document.getElementById('t').textContent=win?'You made it! 🎉':'You got burned! 🔥';
+  document.getElementById('s').textContent=win?'You reached the top block and beat the lava!':'The lava caught you.';
+  msg.style.display='flex';
+}
+
+// ---- Loop ----
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(.033,(now-last)/1000);last=now;
+  if(state==='play'){
+    // lava rises over time
+    lavaSpeed+=dt*0.25;lavaY-=lavaSpeed*dt;
+
+    const L=keys.ArrowLeft||keys.KeyA,R=keys.ArrowRight||keys.KeyD,J=keys.Space||keys.ArrowUp||keys.KeyW;
+    P.vx=(R?1:0)*SPEED-(L?1:0)*SPEED;
+    if(P.vx)P.face=P.vx>0?1:-1;
+    if(J&&P.on){P.vy=-JUMP;P.on=false;}
+
+    P.vy+=GRAV*dt;
+    const prevBottom=P.y+P.oy+P.h;
+    P.x+=P.vx*dt;P.y+=P.vy*dt;
+    // keep inside the world
+    const minX=-P.ox,maxX=W-P.ox-P.w;
+    P.x=Math.max(minX,Math.min(maxX,P.x));
+
+    // one-way platforms (land on top, jump up through from below)
+    P.on=false;
+    const hx=P.x+P.ox,bottom=P.y+P.oy+P.h;
+    if(P.vy>=0){
+      for(const p of platforms){
+        if(hx+P.w>p.x+6&&hx<p.x+p.w-6&&prevBottom<=p.top+4&&bottom>=p.top){
+          P.y=p.top-P.h-P.oy;P.vy=0;P.on=true;break;
+        }
+      }
+    }
+
+    // goal: touch the chest on the top block
+    const cx=chest.x+12,cy=chest.y+14,cw=40,ch=35,py=P.y+P.oy;
+    if(hx<cx+cw&&hx+P.w>cx&&py<cy+ch&&py+P.h>cy){finish(true);}
+    // lava
+    else if(P.y+P.oy+P.h-8>lavaY){finish(false);}
+  }
+
+  // render
+  playerEl.style.transform=`translate(${P.x}px,${P.y}px) scaleX(${P.face})`;
+  playerEl.style.left=playerEl.style.top='0px';
+  lavaEl.style.top=lavaY+'px';
+  const cam=Math.max(0,Math.min(WORLD_H-VH,P.y-VH*.55));
+  world.style.transform=`translateY(${-cam}px)`;
+  const pct=Math.max(0,Math.min(100,Math.round((startY-P.y)/(startY-(goalP.top-P.h-P.oy))*100)));
+  hud.textContent=state==='win'?100:pct;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
