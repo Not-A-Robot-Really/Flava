@@ -11,13 +11,13 @@ img,div{image-rendering:pixelated}
 
 #world{position:absolute;left:0;top:0;width:960px;height:0;will-change:transform}
 #back,#plats,#decor,#fx{position:absolute;left:0;top:0}
-#fx{z-index:100000001}
+#fx{z-index:1000000001}
 .tile{position:absolute;width:64px;height:64px;pointer-events:none}
 .tile.bridge{width:64px;height:64px}
 .spr{position:absolute;background-repeat:no-repeat;pointer-events:none}
 
 /* player (statue sprite from the zip) */
-#player{position:absolute;left:0;top:0;z-index:100000000;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
+#player{position:absolute;left:0;top:0;z-index:1000000000;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
 
 /* checkpoint gnome: grey until touched */
 .gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
@@ -35,14 +35,14 @@ img,div{image-rendering:pixelated}
   50%{background-image:url(Details/torch2_3.png)}75%{background-image:url(Details/torch2_4.png)}}
 
 /* lava made only from the lava tiles in the zip: wavy surface tiles (3,4) over the plain fill (2) */
-#lava{position:absolute;left:0;width:960px;height:3000px;z-index:100000002;overflow:hidden}
+#lava{position:absolute;left:0;width:960px;height:3000px;z-index:1000000002;overflow:hidden}
 .lsurf{display:flex;position:absolute;left:0;top:0;width:1216px;height:64px;animation:wave 5s linear infinite}
 .lsurf img{width:64px;height:64px;flex:none}
 @keyframes wave{to{transform:translateX(-128px)}}
 .lfill{position:absolute;left:0;top:63px;right:0;bottom:0;background:url(Tiles_lava/lava_tile2.png) 0 0/64px 64px}
 
 /* hitbox overlay: press H in the game */
-#hb{position:absolute;left:0;top:0;z-index:100000005}
+#hb{position:absolute;left:0;top:0;z-index:1000000005}
 .hb{position:absolute;display:none;box-sizing:border-box;pointer-events:none}
 .debug .hb{display:block}
 .hb.solid{border:2px solid #3f3;background:rgba(0,255,0,.12)}
@@ -73,3 +73,44 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 .tri.right{border-left:26px solid #fff;border-right:0}
 .tri.up{border-bottom:26px solid #fff;border-top:0}
 @media (pointer:coarse){.pad{display:flex}}
+
+/* collectibles (frames from the Items folder) */
+.item{position:absolute;width:32px;height:32px;background-size:32px 32px;pointer-events:none}
+.item.coin{animation:coin .8s step-end infinite}
+.item.star{animation:star .9s step-end infinite}
+.item.pop{animation:pop .4s ease-out forwards}
+@keyframes pop{to{transform:translateY(-26px) scale(1.7);opacity:0}}
+.pts{position:absolute;color:#ffe46b;font-weight:800;font-size:20px;text-shadow:0 2px 3px #000;pointer-events:none;
+  animation:rise .65s ease-out forwards}
+@keyframes rise{to{transform:translateY(-34px);opacity:0}}
+.ico{display:inline-block;width:24px;height:24px;vertical-align:-6px;background-size:24px 24px}
+.ico.coin{animation:coin .8s step-end infinite}
+.ico.star{animation:star .9s step-end infinite}
+@keyframes coin{
+  0%{background-image:url(Items/000_0045_coin.png)}
+  10%{background-image:url(Items/000_0044_coin2.png)}
+  20%{background-image:url(Items/000_0043_coin3.png)}
+  30%{background-image:url(Items/000_0042_coin4.png)}
+  40%{background-image:url(Items/000_0041_coin5.png)}
+  50%{background-image:url(Items/000_0040_coin6.png)}
+  60%{background-image:url(Items/000_0039_coin7.png)}
+  70%{background-image:url(Items/000_0038_coin8.png)}
+  80%{background-image:url(Items/000_0037_coin9.png)}
+  90%{background-image:url(Items/000_0036_coin10.png)}
+}
+@keyframes star{
+  0%{background-image:url(Items/000_0019_star1.png)}
+  10%{background-image:url(Items/000_0018_star2.png)}
+  20%{background-image:url(Items/000_0017_star3.png)}
+  30%{background-image:url(Items/000_0016_star4.png)}
+  40%{background-image:url(Items/000_0015_star5.png)}
+  50%{background-image:url(Items/000_0014_star6.png)}
+  60%{background-image:url(Items/000_0013_star7.png)}
+  70%{background-image:url(Items/000_0012_star8.png)}
+  80%{background-image:url(Items/000_0011_star9.png)}
+  90%{background-image:url(Items/000_0010_star10.png)}
+}
+
+.tile.dark{filter:brightness(.38) saturate(.8)}
+#mute{position:absolute;right:12px;top:10px;margin:0;padding:5px 12px;font-size:14px;z-index:7;
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.4);border-radius:8px}

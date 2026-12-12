@@ -69,7 +69,7 @@ const rint = (a, b) => Math.floor(rand(a, b + 1));
 /* ---------- structure builder ---------- */
 function Ctx(x, surf, y0off = 14) {
   return { x, surf, y0: surf - y0off, tiles: [], solids: [], ow: [], hz: [], walk: [],
-           bx0: 1e9, bx1: -1e9, by0: surf - 14, by1: surf, bottom: surf + 40 };
+           bx0: 1e9, bx1: -1e9, by0: surf - 14, by1: surf, bottom: surf + 40, back: [] };
 }
 function put(c, spec, col, row, dy = 0, bridge = false) {
   const tx = c.x + col * T, ty = c.y0 + row * T + dy;
@@ -170,6 +170,13 @@ function buildMass(c, n, o) {
   bodyRuns(c, hang, rowTop, 30);
   if (bs >= 0) lavaBowl2(c, bs, hr, false);
   c.bottom = rowTop + 50;
+  if (rows >= 1 && Math.random() < .75) {                  // darker rock mass behind the structure for depth
+    for (let r = 1; r <= rows + 2; r++) for (let i = -1; i <= n; i++) {
+      const edge = i < 0 || i >= n;
+      if (Math.random() < (edge ? .55 : .9))
+        c.back.push({ spec: Math.random() < .75 ? 5 : pick(WALL_VAR), tx: c.x + i * T, ty: c.y0 + r * T });
+    }
+  }
 }
 
 function buildSlab(c, n) {
@@ -240,12 +247,18 @@ function build(type, n, x, surf, opt = {}) {
 /* ---------- turn a built structure into page elements ---------- */
 let platforms = [], gen, mainCount;
 function commit(c) {
-  const z = 10000000 + Math.round(c.surf);                // lower structures are drawn in front of higher ones
-  const p = { c, els: [], solids: c.solids, ow: c.ow, hz: c.hz, x0: c.x0, x1: c.x1, top: c.surf, by0: c.by0 };
+  const z = (10000000 + Math.round(c.surf)) * 5;           // lower structures are drawn in front of higher ones
+  const p = { c, els: [], solids: c.solids, ow: c.ow, hz: c.hz, items: [], x0: c.x0, x1: c.x1, top: c.surf, by0: c.by0 };
+  for (const t of c.back) {
+    const i = document.createElement('img');
+    i.className = 'tile dark'; i.src = srcOf(t.spec); i.draggable = false;
+    i.style.left = t.tx + 'px'; i.style.top = t.ty + 'px'; i.style.zIndex = z + 1;
+    layers.plats.appendChild(i); p.els.push(i);
+  }
   for (const t of c.tiles) {
     const i = document.createElement('img');
     i.className = 'tile' + (t.bridge ? ' bridge' : ''); i.src = srcOf(t.spec); i.draggable = false;
-    i.style.left = t.tx + 'px'; i.style.top = t.ty + 'px'; i.style.zIndex = z;
+    i.style.left = t.tx + 'px'; i.style.top = t.ty + 'px'; i.style.zIndex = z + 2;
     layers.plats.appendChild(i); p.els.push(i);
   }
   for (const s of c.solids) p.els.push(hbox(s.x, s.y, s.w, s.h, 'solid'));
@@ -256,38 +269,104 @@ function commit(c) {
   return p;
 }
 
+/* collectibles: animated coins and stars from the Items folder */
+function item(p, kind, cx, cy, z) {
+  const d = document.createElement('div');
+  d.className = 'item ' + kind;
+  d.style.left = (cx - 16) + 'px'; d.style.top = (cy - 16) + 'px'; d.style.zIndex = z;
+  layers.decor.appendChild(d); p.els.push(d);
+  p.items.push({ x: cx - 12, y: cy - 12, w: 24, h: 24, el: d, kind, got: false });
+}
+const MUSH = ['mush1', 'mush2', 'mush3', 'mush4', 'mush5', 'mush6', 'mush7'];
+/* mushrooms, torches, stalagmites and collectibles along walkable surfaces */
+function sprinkle(p, segs, z, noItems) {
+  if (!segs.length) return;
+  const seg = () => { const s = pick(segs); return { s, x: rand(s.x0 + 18, Math.max(s.x0 + 19, s.x1 - 18)) }; };
+  const add = (key, cls = '') => { const q = seg(); p.els.push(sprite('decor', key, q.x, q.s.top, 'floor', cls, z)); };
+  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .35) { const k = pick(['torch1', 'torch2']); add(k, k); }
+  if (Math.random() < .5) add(pick(MUSH));
+  if (Math.random() < .3) add(pick(['stal1', 'stal2', 'stal3']));
+  if (noItems) return;
+  if (Math.random() < .45) {
+    const q = seg(), n = rint(1, 4), x0 = q.x - (n - 1) * 17;
+    for (let i = 0; i < n; i++) item(p, 'coin', Math.max(q.s.x0 + 10, Math.min(q.s.x1 - 10, x0 + i * 34)), q.s.top - 28, z + 1);
+  } else if (Math.random() < .2) { const q = seg(); item(p, 'star', q.x, q.s.top - 40, z + 1); }
+}
+
 function decorate(p, opt = {}) {
-  const c = p.c, z = c.z + 1;
+  const c = p.c, z = c.z + 3;
   if (c.type === 'ground' || !c.walk.length) return;
-  const seg = () => { const s = pick(c.walk); return { s, x: rand(s.x0 + 18, Math.max(s.x0 + 19, s.x1 - 18)) }; };
-  const add = (key, cls = '', mode = 'floor', y = null, cx = null) => {
-    const q = seg();
-    p.els.push(sprite('decor', key, cx ?? q.x, y ?? q.s.top, mode, cls, z));
-  };
-  const wide = c.walk.some(w => w.x1 - w.x0 >= 110);
-  if (wide && Math.random() < .4) { const k = Math.random() < .5 ? 'torch1' : 'torch2'; add(k, k); }
-  if (Math.random() < .55) add(pick(['mush1', 'mush2', 'mush3', 'mush4', 'mush5', 'mush6', 'mush7']));
-  if (Math.random() < .35) add(pick(['stal1', 'stal2', 'stal3']));
-  if (c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .15) add(pick(['trap2', 'trap3']));
+  sprinkle(p, c.walk, z, opt.noItems);
+  if (c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .15)
+    p.els.push(sprite('decor', pick(['trap2', 'trap3']), rand(c.x0 + 40, c.x1 - 40), c.surf, 'floor', '', z));
   if (c.type !== 'mass' && c.type !== 'pillar' && Math.random() < .75)
-    add(pick(['stac1', 'stac2', 'stac2', 'stac3', 'stac4', 'stac5']), '', 'ceil', c.bottom - 6, c.x + rand(20, (c.n || 1) * T - 20));
-  // small lava bowls sitting on a ledge (touching them burns)
-  if (!opt.noBowl) for (const s of c.walk) if (s.x1 - s.x0 >= 150 && Math.random() < .22) {
-    const bx = Math.round(rand(s.x0 + 30, s.x1 - 72)), ty = s.top - 36, id = pick(['L13', 'L14']);
-    const i = document.createElement('img');
-    i.className = 'tile'; i.src = srcOf(id); i.style.left = bx + 'px'; i.style.top = ty + 'px'; i.style.zIndex = z;
-    layers.plats.appendChild(i); p.els.push(i);
-    const hz = { x: bx + 12, y: ty + 17, w: 28, h: 16 }; p.hz.push(hz); p.els.push(hbox(hz.x, hz.y, hz.w, hz.h, 'hz'));
-    break;
+    p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3', 'stac4', 'stac5']), c.x + rand(20, (c.n || 1) * T - 20), c.bottom - 6, 'ceil', '', z));
+  if (Math.random() < .15) p.els.push(sprite('back', 'hole2', rand(120, W - 120), c.surf - rand(100, 180), 'floor'));
+}
+
+/* ---------- cave walls (left and right) with rock ledges ---------- */
+const WALLZ = 40000000;
+let WD = {}, wallLow = 0;
+const clampW = v => Math.max(1, Math.min(3, v));
+function resetWalls() { WD = { 0: { l: 1, r: 1 } }; wallLow = 0; }
+function genWalls(topY) {
+  while (wallLow * T > topY) {
+    const prev = WD[wallLow], r = --wallLow;
+    WD[r] = { l: clampW(prev.l + pick([-1, 0, 0, 1, 1])), r: clampW(prev.r + pick([-1, 0, 0, 1, 1])) };
+    if (r + 1 <= -1) buildWallRow(r + 1);
   }
-  if (Math.random() < .15) p.els.push(sprite('back', 'hole2', rand(60, W - 60), c.surf - rand(100, 180), 'floor'));
+}
+function wallExtent(y0, y1) {                            // widest wall (px) beside a height range
+  let l = 0, r = 0;
+  for (let k = Math.floor(y0 / T) - 1; k <= Math.floor(y1 / T) + 1; k++) {
+    const w = WD[k]; if (w && k <= -1) { l = Math.max(l, w.l); r = Math.max(r, w.r); }
+  }
+  return [l * T, r * T];
+}
+function buildWallRow(r) {
+  const cur = WD[r], above = WD[r - 1], rowTop = r * T;
+  for (const side of ['l', 'r']) {
+    const k = cur[side], ka = above[side], left = side === 'l';
+    const p = { c: { bx0: left ? 0 : W - k * T, bx1: left ? k * T : W, by0: rowTop, by1: rowTop + T, type: 'wall', z: WALLZ },
+                els: [], solids: [], ow: [], hz: [], items: [], top: rowTop, wall: true };
+    const exp = k > ka, a = Math.min(ka, k);
+    let innerId = 5;
+    for (let i = 0; i < k; i++) {
+      const inner = i === k - 1, ex = exp && i >= a;
+      const id = ex ? (inner ? (left ? 3 : 1) : 2)
+               : inner ? pick(left ? RIGHT_EDGE : LEFT_EDGE) : (Math.random() < .8 ? 5 : pick(WALL_VAR));
+      if (inner) innerId = id;
+      const x = left ? i * T : W - (i + 1) * T;
+      const im = document.createElement('img');
+      im.className = 'tile'; im.src = srcOf(id); im.draggable = false;
+      im.style.left = x + 'px'; im.style.top = rowTop + 'px'; im.style.zIndex = WALLZ;
+      layers.plats.appendChild(im); p.els.push(im);
+    }
+    const walk = [];
+    if (left) {
+      const edge = (k - 1) * T + TI[innerId][1];
+      if (exp) {
+        p.solids.push({ x: 0, y: rowTop, w: a * T, h: T }, { x: a * T, y: rowTop + 14, w: edge - a * T, h: T - 14 });
+        walk.push({ x0: a * T, x1: edge, top: rowTop + 14 });
+      } else p.solids.push({ x: 0, y: rowTop, w: edge, h: T });
+    } else {
+      const edge = W - k * T + TI[innerId][0];
+      if (exp) {
+        p.solids.push({ x: W - a * T, y: rowTop, w: a * T, h: T }, { x: edge, y: rowTop + 14, w: W - a * T - edge, h: T - 14 });
+        walk.push({ x0: edge, x1: W - a * T, top: rowTop + 14 });
+      } else p.solids.push({ x: edge, y: rowTop, w: W - edge, h: T });
+    }
+    for (const s of p.solids) p.els.push(hbox(s.x, s.y, s.w, s.h, 'solid'));
+    sprinkle(p, walk.filter(w => w.x1 - w.x0 > 40), WALLZ + 1);
+    platforms.push(p);
+  }
 }
 
 /* ---------- endless generation ---------- */
 const GAP = 88;
 const TYPES = [                               // type, weight, min n, max n
-  ['mass', .30, 2, 7], ['slab', .12, 2, 6], ['thin', .11, 1, 5], ['float', .10, 2, 4],
-  ['bridge', .10, 3, 6], ['pillar', .07, 1, 1], ['table', .10, 3, 6]
+  ['mass', .44, 2, 7], ['slab', .10, 2, 5], ['thin', .07, 1, 4], ['float', .06, 2, 3],
+  ['bridge', .05, 3, 5], ['pillar', .11, 1, 1], ['table', .12, 3, 6]
 ];
 function chooseType() {
   let r = Math.random() * TYPES.reduce((s, t) => s + t[1], 0);
@@ -295,7 +374,7 @@ function chooseType() {
   return ['mass', 3];
 }
 function massOpts(n) {
-  const r = Math.random(), rows = r < .2 ? 0 : r < .55 ? 1 : r < .85 ? 2 : 3;
+  const r = Math.random(), rows = r < .1 ? 0 : r < .35 ? 1 : r < .65 ? 2 : r < .88 ? 3 : 4;
   const o = { rows, belly: Math.random() < .22 };
   if (n >= 6 && Math.random() < .4) o.inlay = 'pair';
   else if (n >= 5 && Math.random() < .3) o.inlay = 'pit';
@@ -305,6 +384,22 @@ function blocked(c) {
   const m = 8;
   return platforms.some(q => q.c.bx1 + m > c.bx0 && q.c.bx0 - m < c.bx1 && q.c.by1 + m > c.by0 && q.c.by0 - m < c.by1);
 }
+function freeSpot(x, y) {
+  const b = { x: x - 12, y: y - 12, w: 24, h: 24 };
+  return !platforms.some(q => q.solids.some(s => s.x < b.x + b.w && s.x + s.w > b.x && s.y < b.y + b.h && s.y + s.h > b.y));
+}
+/* a short arc of coins across the jump to the next platform */
+function coinArc(p, c, surf) {
+  if (Math.random() > .3) return;
+  let px, nx;
+  if (c.x1 < gen.x0) { px = gen.x0; nx = c.x1; } else if (c.x0 > gen.x1) { px = gen.x1; nx = c.x0; } else return;
+  if (Math.abs(nx - px) < 50) return;
+  for (const t of [.25, .5, .75]) {
+    const x = px + (nx - px) * t, y = gen.surf + (surf - gen.surf) * t - 34 - 55 * Math.sin(Math.PI * t);
+    if (freeSpot(x, y)) item(p, 'coin', x, y, c.z + 3);
+  }
+}
+
 function addMain() {
   mainCount++;
   const isCp = mainCount % 10 === 0;
@@ -312,7 +407,8 @@ function addMain() {
     let [type, n] = isCp ? ['mass', 5] : chooseType();
     if (attempt > 9) { type = 'thin'; n = rint(2, 4); }
     const surf = Math.round(gen.surf - rand(70, 104)), w = n * T;
-    const lo = Math.max(0, gen.x0 - GAP - w), hi = Math.min(W - w, gen.x1 + GAP);
+    const [lw, rw] = wallExtent(surf - 130, surf + 290);
+    const lo = Math.max(lw + 6, gen.x0 - GAP - w), hi = Math.min(W - rw - w - 6, gen.x1 + GAP);
     if (hi < lo) continue;
     const r = Math.random();
     const x = Math.round(Math.max(lo, Math.min(hi, r < .5 ? rand(lo, hi) : r < .75 ? lo + rand(0, 50) : hi - rand(0, 50))));
@@ -320,10 +416,11 @@ function addMain() {
     const c = build(type, n, x, surf, opt);
     if (blocked(c)) continue;
     const p = commit(c);
-    decorate(p, { noBowl: isCp });
+    decorate(p, { noItems: isCp });
+    coinArc(p, c, surf);
     if (isCp) {
       const s = c.walk[0], cx = (s.x0 + s.x1) / 2;
-      const g = sprite('decor', 'gnome', cx, c.surf, 'floor', 'gnome', c.z + 2);
+      const g = sprite('decor', 'gnome', cx, c.surf, 'floor', 'gnome', c.z + 4);
       p.els.push(g); p.gnome = { el: g, x: cx - 16, y: c.surf - 60, w: 32, h: 60, on: false, surf: c.surf, cx };
       const hbx = hbox(cx - 16, c.surf - 60, 32, 60, 'cp'); p.els.push(hbx);
     }
@@ -332,7 +429,9 @@ function addMain() {
     if (!isCp && Math.random() < .35) {
       for (let k = 0; k < 6; k++) {
         const [t2, n2] = pick([['thin', rint(2, 3)], ['slab', rint(2, 4)], ['float', 2], ['mass', rint(2, 3)], ['pillar', 1]]);
-        const x2 = Math.round(rand(10, W - n2 * T - 10)), s2 = Math.round(surf + rand(-40, 40));
+        const s2 = Math.round(surf + rand(-40, 40)), [lw2, rw2] = wallExtent(s2 - 130, s2 + 290);
+        if (W - rw2 - n2 * T - 6 < lw2 + 6) continue;
+        const x2 = Math.round(rand(lw2 + 6, W - rw2 - n2 * T - 6));
         const c2 = build(t2, n2, x2, s2, t2 === 'mass' ? { rows: rint(0, 1) } : {});
         if (blocked(c2) || (c2.bx1 > c.bx0 - 30 && c2.bx0 < c.bx1 + 30)) continue;
         const p2 = commit(c2); decorate(p2); break;
@@ -347,12 +446,13 @@ function buildLevel() {
   platforms = [];
   const c = build('ground', 15, 0, 0);
   const g = commit(c);
-  g.els.push(sprite('decor', 'door', 120, 0, 'floor', '', c.z + 1));
-  g.els.push(sprite('decor', 'stal5', 820, 0, 'floor', '', c.z + 1));
-  g.els.push(sprite('decor', 'stal4', 60, 0, 'floor', '', c.z + 1));
-  g.els.push(sprite('decor', 'torch2', 300, 0, 'floor', 'torch2', c.z + 1));
-  g.els.push(sprite('decor', 'torch2', 640, 0, 'floor', 'torch2', c.z + 1));
-  g.els.push(sprite('decor', 'mush6', 470, 0, 'floor', '', c.z + 1));
+  resetWalls(); genWalls(-1900);
+  g.els.push(sprite('decor', 'door', 120, 0, 'floor', '', c.z + 3));
+  g.els.push(sprite('decor', 'stal5', 820, 0, 'floor', '', c.z + 3));
+  g.els.push(sprite('decor', 'stal4', 60, 0, 'floor', '', c.z + 3));
+  g.els.push(sprite('decor', 'torch2', 300, 0, 'floor', 'torch2', c.z + 3));
+  g.els.push(sprite('decor', 'torch2', 640, 0, 'floor', 'torch2', c.z + 3));
+  g.els.push(sprite('decor', 'mush6', 470, 0, 'floor', '', c.z + 3));
   gen = { x0: 330, x1: 630, surf: 0 }; mainCount = 0;
 }
 
@@ -361,16 +461,18 @@ const P = { x: 0, y: 0, vx: 0, vy: 0, w: 28, h: 58, ox: 18, oy: 2, on: false, fa
 const SPEED = 270, JUMP = 740, GRAV = 2000;
 let lavaY = 450, playTime = 0, state = 'play', coyote = 0;
 let cp = { cx: 480, surf: 0, drop: 450 };
-let cpCount = 0, bestM = 0, camY = -380;
+let cpCount = 0, bestM = 0, camY = -380, coins = 0, stars = 0;
+const lavaSpeed = () => Math.min(260, 22 + playTime * 0.35 + playTime * playTime * 0.0035);   // keeps getting faster
+const score = () => bestM + coins * 10 + stars * 50;
 const playerHb = hbox(0, 0, P.w, P.h, 'player');
 
 function respawn() {
   P.x = cp.cx - P.ox - P.w / 2; P.y = cp.surf - P.h - P.oy; P.vx = P.vy = 0; P.on = true;
-  lavaY = cp.surf + cp.drop;
+  lavaY = cp.surf + Math.max(cp.drop, lavaSpeed() * 5);
   state = 'play'; $('msg').style.display = 'none';
 }
 function newGame() {
-  buildLevel(); cp = { cx: 480, surf: 0, drop: 450 }; cpCount = 0; bestM = 0; playTime = 0;
+  buildLevel(); cp = { cx: 480, surf: 0, drop: 450 }; cpCount = 0; bestM = 0; playTime = 0; coins = 0; stars = 0;
   camY = -380; respawn();
 }
 
@@ -484,6 +586,36 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const hitbox = () => ({ x: P.x + P.ox, y: P.y + P.oy, w: P.w, h: P.h });
 
+/* ---------- collect effect ---------- */
+function popItem(it, pts) {
+  it.el.classList.add('pop');
+  const t = document.createElement('div');
+  t.className = 'pts'; t.textContent = '+' + pts;
+  t.style.left = (it.x - 4) + 'px'; t.style.top = (it.y - 6) + 'px';
+  layers.fx.appendChild(t);
+  setTimeout(() => { it.el.remove(); t.remove(); }, 650);
+}
+
+/* ---------- music: the file sits next to index.html (not embedded in the code) ---------- */
+const MUSIC_FILE = 'rhapsody_reaper_renderv2.m4a';
+const music = new Audio(MUSIC_FILE);
+music.loop = true; music.volume = 0.5;
+let musicOn = true, musicStarted = false;
+function musicBtn() { $('mute').textContent = 'Music: ' + (musicOn ? 'On' : 'Off'); }
+function startMusic() {
+  if (musicStarted || !musicOn) return;
+  music.play().then(() => { musicStarted = true; }).catch(() => {});   // browsers need a key press or click first
+}
+function toggleMusic() {
+  musicOn = !musicOn;
+  if (musicOn) { musicStarted = false; startMusic(); } else music.pause();
+  musicBtn();
+}
+['keydown', 'pointerdown'].forEach(ev => addEventListener(ev, startMusic));
+addEventListener('keydown', e => { if (e.code === 'KeyM') toggleMusic(); });
+$('mute').addEventListener('pointerdown', e => { e.stopPropagation(); toggleMusic(); });
+musicBtn();
+
 /* ---------- main loop ---------- */
 let last = performance.now();
 function frame(now) {
@@ -491,8 +623,8 @@ function frame(now) {
 
   if (state === 'play') {
     playTime += dt;
-    let speed = Math.min(72, 24 + playTime * 0.2);
-    if (P.y - lavaY < -650) speed *= 1.5;                    // lava hurries if you are far ahead
+    let speed = lavaSpeed();
+    if (P.y - lavaY < -650) speed *= 1.4;                    // lava hurries if you are far ahead
     lavaY -= speed * dt;
 
     const L = keys.ArrowLeft || keys.KeyA, R = keys.ArrowRight || keys.KeyD,
@@ -544,7 +676,18 @@ function frame(now) {
       }
     }
 
+    // collect coins and stars
+    for (const p of near) for (const it of p.items) {
+      if (!it.got && overlap(hb, it)) {
+        it.got = true;
+        const pts = it.kind === 'star' ? 50 : 10;
+        if (it.kind === 'star') stars++; else coins++;
+        popItem(it, pts);
+      }
+    }
+
     // endless generation + cleanup
+    genWalls(camY - 1500);
     while (gen.surf > camY - 900) addMain();
     platforms = platforms.filter(p => {
       if (p.c.by0 > lavaY + 900) { p.els.forEach(e => e.remove()); return false; }
@@ -553,12 +696,13 @@ function frame(now) {
 
     if (burned || P.y + P.oy + P.h - 10 > lavaY) {
       state = 'dead';
-      $('sub').textContent = 'Best height: ' + bestM + ' m';
+      $('sub').textContent = 'Score: ' + score() + '   Best height: ' + bestM + ' m';
       $('msg').style.display = 'flex';
     }
     const m = Math.max(0, Math.floor(-(P.y + P.oy + P.h) / 32));
     if (m > bestM) bestM = m;
-    $('h').textContent = m; $('best').textContent = bestM; $('cps').textContent = cpCount;
+    $('h').textContent = m; $('score').textContent = score(); $('coins').textContent = coins;
+    $('stars').textContent = stars; $('cps').textContent = cpCount;
   }
 
   updateFx(dt);
