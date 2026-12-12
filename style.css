@@ -1,0 +1,62 @@
+html,body{margin:0;height:100%;background:#111;overflow:hidden;font-family:system-ui,Arial,sans-serif;
+  user-select:none;-webkit-user-select:none}
+img,div{image-rendering:pixelated}
+
+#stage{position:absolute;width:960px;height:540px;transform-origin:0 0}
+#game{position:relative;width:960px;height:540px;overflow:hidden;background:#1f2027}
+
+/* parallax background (built by game.js from the Background/Bright images) */
+#bg{position:absolute;inset:0}
+.bgtile{position:absolute;left:0;width:960px;height:540px;background-size:960px 540px}
+
+#world{position:absolute;left:0;top:0;width:960px;height:0;will-change:transform}
+#back,#plats,#decor,#fx{position:absolute;left:0;top:0}
+.tile{position:absolute;width:64px;height:64px;pointer-events:none}
+.spr{position:absolute;background-repeat:no-repeat;pointer-events:none}
+
+/* player (statue sprite from the zip) */
+#player{position:absolute;left:0;top:0;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
+
+/* checkpoint gnome: grey until touched */
+.gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
+.gnome.on{filter:none;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{filter:brightness(1.5)}}
+
+/* animated torches (frames from the zip) */
+.torch1{width:64px;height:64px;animation:torch1 .5s step-end infinite}
+.torch2{width:64px;height:64px;animation:torch2 .5s step-end infinite}
+@keyframes torch1{
+  0%{background-image:url(Details/torch1_1.png)}25%{background-image:url(Details/torch1_2.png)}
+  50%{background-image:url(Details/torch1_3.png)}75%{background-image:url(Details/torch1_4.png)}}
+@keyframes torch2{
+  0%{background-image:url(Details/torch2_1.png)}25%{background-image:url(Details/torch2_2.png)}
+  50%{background-image:url(Details/torch2_3.png)}75%{background-image:url(Details/torch2_4.png)}}
+
+/* lava made only from the lava tiles in the zip */
+#lava{position:absolute;left:0;width:960px;height:3000px;background:url(Tiles_lava/lava_tile2.png) 0 0/64px 64px}
+#lava::before{content:"";position:absolute;left:0;right:0;top:-6px;height:64px;
+  background:url(Tiles_lava/lava_tile1.png) 0 0/64px 64px repeat-x;animation:wave 3s linear infinite}
+@keyframes wave{to{background-position:64px 0}}
+
+#hud{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:20px;
+  text-shadow:0 2px 4px #000;z-index:5;display:flex;gap:22px}
+#toast{position:absolute;left:0;right:0;top:56px;text-align:center;color:#fff;font-weight:700;font-size:26px;
+  text-shadow:0 2px 6px #000;z-index:5;opacity:0;transition:opacity .4s}
+#toast.show{opacity:1}
+
+#msg{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.6);color:#fff;text-align:center;z-index:10}
+#msg h1{font-size:56px;margin:0 0 10px;text-shadow:0 3px 8px #000}
+#msg p{font-size:22px;margin:4px}
+button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:10px;background:#ff8c00;
+  color:#fff;font-weight:700;cursor:pointer}
+
+/* touch buttons */
+.pad{position:absolute;bottom:14px;width:90px;height:90px;border-radius:50%;background:rgba(255,255,255,.22);
+  display:none;align-items:center;justify-content:center;z-index:6;touch-action:none}
+#bl{left:14px}#br{left:116px}#bj{right:14px}
+.tri{display:block;width:0;height:0;border:16px solid transparent}
+.tri.left{border-right:26px solid #fff;border-left:0}
+.tri.right{border-left:26px solid #fff;border-right:0}
+.tri.up{border-bottom:26px solid #fff;border-top:0}
+@media (pointer:coarse){.pad{display:flex}}
