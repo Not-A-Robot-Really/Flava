@@ -11,11 +11,13 @@ img,div{image-rendering:pixelated}
 
 #world{position:absolute;left:0;top:0;width:960px;height:0;will-change:transform}
 #back,#plats,#decor,#fx{position:absolute;left:0;top:0}
+#fx{z-index:100000001}
 .tile{position:absolute;width:64px;height:64px;pointer-events:none}
+.tile.bridge{width:64px;height:64px}
 .spr{position:absolute;background-repeat:no-repeat;pointer-events:none}
 
 /* player (statue sprite from the zip) */
-#player{position:absolute;left:0;top:0;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
+#player{position:absolute;left:0;top:0;z-index:100000000;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
 
 /* checkpoint gnome: grey until touched */
 .gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
@@ -32,11 +34,22 @@ img,div{image-rendering:pixelated}
   0%{background-image:url(Details/torch2_1.png)}25%{background-image:url(Details/torch2_2.png)}
   50%{background-image:url(Details/torch2_3.png)}75%{background-image:url(Details/torch2_4.png)}}
 
-/* lava made only from the lava tiles in the zip */
-#lava{position:absolute;left:0;width:960px;height:3000px;background:url(Tiles_lava/lava_tile2.png) 0 0/64px 64px}
-#lava::before{content:"";position:absolute;left:0;right:0;top:-6px;height:64px;
-  background:url(Tiles_lava/lava_tile1.png) 0 0/64px 64px repeat-x;animation:wave 3s linear infinite}
-@keyframes wave{to{background-position:64px 0}}
+/* lava made only from the lava tiles in the zip: wavy surface tiles (3,4) over the plain fill (2) */
+#lava{position:absolute;left:0;width:960px;height:3000px;z-index:100000002;overflow:hidden}
+.lsurf{display:flex;position:absolute;left:0;top:0;width:1216px;height:64px;animation:wave 5s linear infinite}
+.lsurf img{width:64px;height:64px;flex:none}
+@keyframes wave{to{transform:translateX(-128px)}}
+.lfill{position:absolute;left:0;top:63px;right:0;bottom:0;background:url(Tiles_lava/lava_tile2.png) 0 0/64px 64px}
+
+/* hitbox overlay: press H in the game */
+#hb{position:absolute;left:0;top:0;z-index:100000005}
+.hb{position:absolute;display:none;box-sizing:border-box;pointer-events:none}
+.debug .hb{display:block}
+.hb.solid{border:2px solid #3f3;background:rgba(0,255,0,.12)}
+.hb.ow{border:2px solid #4cf;background:rgba(0,200,255,.3)}
+.hb.hz{border:2px solid #f33;background:rgba(255,0,0,.25)}
+.hb.cp{border:2px solid #ff0}
+.hb.player{border:2px solid #fff}
 
 #hud{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:20px;
   text-shadow:0 2px 4px #000;z-index:5;display:flex;gap:22px}
