@@ -44,13 +44,13 @@ const world=document.getElementById('world'),playerEl=document.getElementById('p
       lavaEl=document.getElementById('lava'),chestEl=document.getElementById('chest'),
       hud=document.getElementById('h'),msg=document.getElementById('msg');
 
-// fit to window
+// fit to window!!!
 function fit(){const s=Math.min(innerWidth/W,innerHeight/VH),st=document.getElementById('stage');
   st.style.transform=`scale(${s})`;st.style.left=(innerWidth-W*s)/2+'px';st.style.top=(innerHeight-VH*s)/2+'px';}
 addEventListener('resize',fit);fit();
 document.getElementById('stage').style.marginLeft='0';document.getElementById('stage').style.marginTop='0';
 
-// ---- Level: a zig-zag staircase of platforms; top one holds the chest ----
+//
 const SURF=13;                       // solid top inside a rock tile image
 const platforms=[];
 platforms.push({x:0,y:2920,n:15});   // ground
@@ -69,7 +69,7 @@ for(const p of platforms){
 const chest={x:goalP.x+64,y:goalP.y+SURF-(49)}; // chest art bottom is at y=49 of tile
 chestEl.style.left=chest.x+'px';chestEl.style.top=chest.y+'px';
 
-// ---- Player ----
+// ---- Player mechs ----
 const P={x:0,y:0,vx:0,vy:0,w:28,h:58,ox:18,oy:2,on:false,face:1};
 const SPEED=270,JUMP=740,GRAV=2000;
 let lavaY,lavaSpeed,state,startY;
