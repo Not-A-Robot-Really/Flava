@@ -179,11 +179,10 @@ function buildMass(c, n, o) {
   bodyRuns(c, hang, rowTop, 30);
   if (bs >= 0) lavaBowl(c, bs, hr, bm, false);
   c.bottom = rowTop + 50;
-  if (rows >= 1 && Math.random() < .75) {                  // darker rock mass behind the structure for depth
-    for (let r = 1; r <= rows + 2; r++) for (let i = -1; i <= n; i++) {
-      const edge = i < 0 || i >= n;
-      if (Math.random() < (edge ? .55 : .9))
-        c.back.push({ spec: Math.random() < .75 ? 5 : pick(WALL_VAR), tx: c.x + i * T, ty: c.y0 + r * T });
+  if (rows >= 1 && Math.random() < .5) {                   // darker rock mass behind the structure for depth
+    for (let r = 1; r <= rows + 1; r++) for (let i = 0; i < n; i++) {
+      if (Math.random() < .75)
+        c.back.push({ spec: Math.random() < .8 ? 5 : pick(WALL_VAR), tx: c.x + i * T, ty: c.y0 + r * T });
     }
   }
 }
@@ -296,12 +295,12 @@ function sprinkle(p, segs, z, noItems) {
   if (!segs.length) return;
   const seg = () => { const s = pick(segs); return { s, x: rand(s.x0 + 18, Math.max(s.x0 + 19, s.x1 - 18)) }; };
   const add = (key, cls = '') => { const q = seg(); p.els.push(sprite('decor', key, q.x, q.s.top, 'floor', cls, z)); };
-  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .35) { const k = pick(['torch1', 'torch2']); add(k, k); }
-  if (Math.random() < .5) add(pick(MUSH));
-  if (Math.random() < .3) add(pick(['stal1', 'stal2', 'stal3']));
+  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .28) { const k = pick(['torch1', 'torch2']); add(k, k); }
+  if (Math.random() < .28) add(pick(MUSH));
+  if (Math.random() < .18) add(pick(['stal1', 'stal2', 'stal3']));
   if (noItems) return;
-  if (Math.random() < .45) {
-    const q = seg(), n = rint(1, 4), x0 = q.x - (n - 1) * 17;
+  if (Math.random() < .42) {
+    const q = seg(), n = rint(1, 3), x0 = q.x - (n - 1) * 17;
     for (let i = 0; i < n; i++) item(p, 'coin', Math.max(q.s.x0 + 10, Math.min(q.s.x1 - 10, x0 + i * 34)), q.s.top - 28, z + 1);
   } else if (Math.random() < .2) { const q = seg(); item(p, 'star', q.x, q.s.top - 40, z + 1); }
 }
@@ -310,22 +309,22 @@ function decorate(p, opt = {}) {
   const c = p.c, z = c.z + 3;
   if (c.type === 'ground' || !c.walk.length) return;
   sprinkle(p, c.walk, z, opt.noItems);
-  if (c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .15)
+  if (c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .1)
     p.els.push(sprite('decor', pick(['trap2', 'trap3']), rand(c.x0 + 40, c.x1 - 40), c.surf, 'floor', '', z));
-  if (c.type !== 'mass' && c.type !== 'pillar' && Math.random() < .75)
-    p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3', 'stac4', 'stac5']), c.x + rand(20, (c.n || 1) * T - 20), c.bottom - 6, 'ceil', '', z));
-  if (Math.random() < .15) p.els.push(sprite('back', 'hole2', rand(120, W - 120), c.surf - rand(100, 180), 'floor'));
+  if (c.type !== 'mass' && c.type !== 'pillar' && Math.random() < .42)
+    p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3']), c.x + rand(20, (c.n || 1) * T - 20), c.bottom - 6, 'ceil', '', z));
+  if (Math.random() < .08) p.els.push(sprite('back', 'hole2', rand(140, W - 140), c.surf - rand(100, 180), 'floor'));
 }
 
 /* ---------- cave walls (left and right) with rock ledges ---------- */
 const WALLZ = 40000000;
 let WD = {}, wallLow = 0;
-const clampW = v => Math.max(1, Math.min(3, v));
+const clampW = v => Math.max(1, Math.min(2, v));
 function resetWalls() { WD = { 0: { l: 1, r: 1 } }; wallLow = 0; }
 function genWalls(topY) {
   while (wallLow * T > topY) {
     const prev = WD[wallLow], r = --wallLow;
-    WD[r] = { l: clampW(prev.l + pick([-1, 0, 0, 1, 1])), r: clampW(prev.r + pick([-1, 0, 0, 1, 1])) };
+    WD[r] = { l: clampW(prev.l + pick([-1, 0, 0, 0, 1])), r: clampW(prev.r + pick([-1, 0, 0, 0, 1])) };
     if (r + 1 <= -1) buildWallRow(r + 1);
   }
 }
@@ -399,8 +398,8 @@ function chooseType(d) {
   return ['mass', 3];
 }
 function massOpts(n, d) {
-  const r = Math.random(), rows = r < .1 ? 0 : r < .35 ? 1 : r < .65 ? 2 : r < .88 ? 3 : 4;
-  const o = { rows, belly: Math.random() < .3 + .25 * d };
+  const r = Math.random(), rows = r < .2 ? 0 : r < .7 ? 1 : 2;
+  const o = { rows, belly: Math.random() < .18 + .15 * d };
   if (n >= 7 && Math.random() < .55 + .25 * d) o.inlay = Math.random() < .5 ? 'triple' : 'pair';
   else if (n >= 6 && Math.random() < .5 + .25 * d) o.inlay = 'pair';
   else if (n >= 5 && Math.random() < .35 + .3 * d) o.inlay = 'pit';
@@ -427,7 +426,7 @@ const remember = (cx, mid) => {
   hist.push(cx); if (hist.length > 8) hist.shift();
   lastDirs.push(cx >= mid ? 1 : -1); if (lastDirs.length > 3) lastDirs.shift();
 };
-function blocked(c, m = 14) {
+function blocked(c, m = 36) {
   return platforms.some(q => q.c.bx1 + m > c.bx0 && q.c.bx0 - m < c.bx1 && q.c.by1 + m > c.by0 && q.c.by0 - m < c.by1);
 }
 function freeSpot(x, y) {
@@ -460,9 +459,9 @@ function addMain() {
     const w = n * T;
     // vertical step: skewed towards small steps early and big climbs late; later attempts ease off
     const dip = dipWanted && attempt < 8;
-    const hiRise = 112 + 28 * d;
-    const rise = dip ? -rand(15, 45)
-               : 78 + (hiRise - 78) * Math.pow(Math.random(), 1.3 - d) - Math.min(attempt, 8) * 4;
+    const hiRise = 132 + 24 * d;
+    const rise = dip ? -rand(15, 40)
+               : 92 + (hiRise - 92) * Math.pow(Math.random(), 1.3 - d) - Math.min(attempt, 8) * 4;
     const surf = Math.round(gen.surf - rise);
     // horizontal reach shrinks as the climb gets steeper, so every jump stays possible but harder jumps are tighter
     const G = Math.min(110 + 55 * d, 70 + (150 - Math.max(rise, 0)) * 1.6);
@@ -492,15 +491,15 @@ function addMain() {
     remember((c.x0 + c.x1) / 2, mid);
     lastType = type; lastN = n; lastDip = rise < 0; if (pool) lastPool = mainCount;
     // optional extra platform off to the side (a side route or a decoy); rarer as the game gets harder
-    if (!isCp && Math.random() < .38 - .14 * d0) {
+    if (!isCp && Math.random() < .18 - .06 * d0) {
       for (let k = 0; k < 6; k++) {
-        const [t2, n2] = pick([['thin', rint(2, 3)], ['slab', rint(2, 4)], ['float', 2], ['float', 3], ['mass', rint(2, 3)], ['pillar', 1], ['table', 3]]);
+        const [t2, n2] = pick([['thin', rint(2, 3)], ['slab', rint(2, 3)], ['float', 2], ['bridge', 3], ['pillar', 1], ['table', 3]]);
         const s2 = Math.round(surf + rand(-70, 50)), [lw2, rw2] = wallExtent(s2 - 130, s2 + 290);
-        const lo2 = lw2 + 6, hi2 = W - rw2 - n2 * T - 6;
+        const lo2 = lw2 + 12, hi2 = W - rw2 - n2 * T - 12;
         if (hi2 < lo2) continue;
         const x2 = pickX(lo2, hi2, n2 * T);
         const c2 = build(t2, n2, x2, s2, t2 === 'mass' ? { rows: rint(0, 1) } : {});
-        if (blocked(c2, 22) || (c2.bx1 > c.bx0 - 30 && c2.bx0 < c.bx1 + 30)) continue;
+        if (blocked(c2, 48) || (c2.bx1 > c.bx0 - 56 && c2.bx0 < c.bx1 + 56)) continue;
         const p2 = commit(c2); decorate(p2);
         hist.push((c2.x0 + c2.x1) / 2); if (hist.length > 8) hist.shift();
         break;
@@ -527,9 +526,12 @@ function buildLevel() {
 }
 
 /* ---------- player ---------- */
-const P = { x: 0, y: 0, vx: 0, vy: 0, w: 28, h: 58, ox: 18, oy: 2, on: false, face: 1 };
-const SPEED = 270, JUMP = 740, GRAV = 2000;
+const STAND_H = 58, STAND_OY = 2, CROUCH_H = 36, CROUCH_OY = 24;
+const P = { x: 0, y: 0, vx: 0, vy: 0, w: 28, h: STAND_H, ox: 18, oy: STAND_OY, on: false, face: 1 };
+const SPEED = 270, CROUCH_SPEED = 120, JUMP = 740, GRAV = 2000;
+const DASH_SPEED = 720, DASH_TIME = 0.16, DASH_CD = 0.75;
 let lavaY = 450, playTime = 0, state = 'play', coyote = 0, jumpsLeft = 2, prevJ = false;
+let dashT = 0, dashCd = 0, dashDir = 1, prevDash = false, crouching = false;
 let cp = { cx: 480, surf: 0, drop: 450 };
 let cpCount = 0, bestM = 0, camY = -380, coins = 0, stars = 0;
 const lavaSpeed = () => Math.min(260, 22 + playTime * 0.35 + playTime * playTime * 0.0035);   // keeps getting faster
@@ -543,14 +545,25 @@ const HEROES = [
   { name: 'George', dir: '2 Owlet_Monster', file: 'Owlet_Monster' },
   { name: 'Hanna',  dir: '3 Dude_Monster',  file: 'Dude_Monster' }
 ];
-const ANIM = { idle: ['Idle', 4, 6], run: ['Run', 6, 12], jump: ['Jump', 8, 0], death: ['Death', 8, 9] };   // file part, frames, fps
+const ANIM = { idle: ['Idle', 4, 6], run: ['Run', 6, 12], dash: ['Run', 6, 28], jump: ['Jump', 8, 0], death: ['Death', 8, 9] };   // file part, frames, fps
 const sheetUrl = (h, a) => encodeURI(`${h.dir}/${h.file}_${ANIM[a][0]}_${ANIM[a][1]}.png`);
+const dustUrl = h => encodeURI(`${h.dir}/Walk_Run_Push_Dust_6.png`);
 let heroIdx = 0;
 try { const v = parseInt(localStorage.getItem('lavaHero'), 10); if (v >= 0 && v < HEROES.length) heroIdx = v; } catch (e) {}
-HEROES.forEach(h => Object.keys(ANIM).forEach(a => { new Image().src = sheetUrl(h, a); }));   // preload so animations never flicker
+HEROES.forEach(h => { Object.keys(ANIM).forEach(a => { new Image().src = sheetUrl(h, a); }); new Image().src = dustUrl(h); });
 let animName = '', animT = 0;
+function spawnDashDust(x, y, dir) {
+  const d = document.createElement('div');
+  d.className = 'dash-dust';
+  d.style.backgroundImage = `url("${dustUrl(HEROES[heroIdx])}")`;
+  d.style.left = (x - dir * 14) + 'px';
+  d.style.top = (y + 2) + 'px';
+  d.style.transform = `scaleX(${dir})`;
+  layers.fx.appendChild(d);
+  setTimeout(() => d.remove(), 300);
+}
 function drawPlayer(dt) {
-  const name = state === 'dead' ? 'death' : !P.on ? 'jump' : P.vx ? 'run' : 'idle';
+  const name = state === 'dead' ? 'death' : dashT > 0 ? 'dash' : !P.on ? 'jump' : P.vx ? 'run' : 'idle';
   if (name !== animName) {
     animName = name; animT = 0;
     playerEl.style.backgroundImage = `url("${sheetUrl(HEROES[heroIdx], name)}")`;
@@ -565,6 +578,8 @@ function drawPlayer(dt) {
 }
 
 function respawn() {
+  dashT = 0; dashCd = 0; crouching = false; P.h = STAND_H; P.oy = STAND_OY;
+  playerEl.classList.remove('dash', 'crouch');
   P.x = cp.cx - P.ox - P.w / 2; P.y = cp.surf - P.h - P.oy; P.vx = P.vy = 0; P.on = true;
   lavaY = cp.surf + Math.max(cp.drop, lavaSpeed() * 5);
   state = 'play'; $('msg').style.display = 'none';
@@ -730,22 +745,56 @@ function frame(now) {
     if (Math.abs(music.playbackRate - rate) > .005) music.playbackRate = rate;
 
     const L = keys.ArrowLeft || keys.KeyA, R = keys.ArrowRight || keys.KeyD,
-          J = keys.Space || keys.ArrowUp || keys.KeyW;
-    P.vx = (R ? SPEED : 0) - (L ? SPEED : 0);
-    if (P.vx) P.face = P.vx > 0 ? 1 : -1;
-    const jumpPressed = !!J && !prevJ; prevJ = !!J;
-    if (P.on) { coyote = .08; jumpsLeft = 2; }
-    else { coyote -= dt; if (coyote <= 0 && jumpsLeft === 2) jumpsLeft = 1; }   // walking off a ledge uses up the ground jump
-    if (J && coyote > 0 && jumpsLeft === 2) { P.vy = -JUMP; P.on = false; coyote = 0; jumpsLeft = 1; }
-    else if (jumpPressed && jumpsLeft > 0 && coyote <= 0) {                     // double jump (press jump again in the air)
-      P.vy = -JUMP * 0.92; jumpsLeft--;
-      playerEl.classList.remove('dj'); void playerEl.offsetWidth; playerEl.classList.add('dj');
-    }
+          J = keys.Space || keys.ArrowUp || keys.KeyW,
+          DWN = keys.ArrowDown || keys.KeyS,
+          DSH = keys.ShiftLeft || keys.ShiftRight || keys.KeyX || keys.KeyK;
 
     // gather nearby structures
     const near = platforms.filter(p => p.c.by1 > P.y - 500 && p.c.by0 < P.y + 500);
     const solids = [], ows = [], hzs = [];
     for (const p of near) { solids.push(...p.solids); ows.push(...p.ow); hzs.push(...p.hz); }
+
+    // dash trigger & timers
+    if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
+    const dashPressed = !!DSH && !prevDash; prevDash = !!DSH;
+    if (dashPressed && dashCd <= 0 && dashT <= 0) {
+      dashDir = R ? 1 : L ? -1 : P.face;
+      P.face = dashDir;
+      dashT = DASH_TIME; dashCd = DASH_CD; P.vy = 0;
+      spawnDashDust(P.x, P.y, dashDir);
+    }
+
+    // crouch state (only on ground and not dashing; checks ceiling before standing)
+    const wantCrouch = !!(P.on && DWN && dashT <= 0);
+    if (wantCrouch) {
+      crouching = true; P.h = CROUCH_H; P.oy = CROUCH_OY;
+    } else if (crouching) {
+      const standBox = { x: P.x + P.ox, y: P.y + STAND_OY, w: P.w, h: STAND_H };
+      if (!solids.some(s => overlap(standBox, s))) { crouching = false; P.h = STAND_H; P.oy = STAND_OY; }
+    }
+    playerEl.classList.toggle('dash', dashT > 0);
+    playerEl.classList.toggle('crouch', crouching);
+
+    if (dashT > 0) {
+      dashT = Math.max(0, dashT - dt);
+      P.vx = dashDir * DASH_SPEED;
+      P.vy = 0;
+    } else {
+      const spd = crouching ? CROUCH_SPEED : SPEED;
+      P.vx = (R ? spd : 0) - (L ? spd : 0);
+      if (P.vx) P.face = P.vx > 0 ? 1 : -1;
+    }
+
+    const jumpPressed = !!J && !prevJ; prevJ = !!J;
+    if (P.on) { coyote = .08; jumpsLeft = 2; }
+    else { coyote -= dt; if (coyote <= 0 && jumpsLeft === 2) jumpsLeft = 1; }   // walking off a ledge uses up the ground jump
+    if (dashT <= 0 && !crouching) {
+      if (J && coyote > 0 && jumpsLeft === 2) { P.vy = -JUMP; P.on = false; coyote = 0; jumpsLeft = 1; }
+      else if (jumpPressed && jumpsLeft > 0 && coyote <= 0) {                   // double jump (press jump again in the air)
+        P.vy = -JUMP * 0.92; jumpsLeft--;
+        playerEl.classList.remove('dj'); void playerEl.offsetWidth; playerEl.classList.add('dj');
+      }
+    }
 
     // horizontal move, blocked by solid structures
     P.x += P.vx * dt;
@@ -755,7 +804,8 @@ function frame(now) {
     }
     // vertical move: land on tops, bump heads on undersides, one-way ledges
     const prevB = P.y + P.oy + P.h;
-    P.vy += GRAV * dt; P.y += P.vy * dt; P.on = false;
+    if (dashT <= 0) P.vy += GRAV * dt;
+    P.y += P.vy * dt; P.on = false;
     for (const s of solids) {
       if (overlap(hitbox(), s)) {
         if (P.vy > 0 || prevB <= s.y + 1) { P.y = s.y - P.h - P.oy; P.vy = 0; P.on = true; }
@@ -817,8 +867,8 @@ function frame(now) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
   drawPlayer(dt);
-  playerEl.style.transform = `translate(${P.x}px,${P.y - 4}px) scaleX(${P.face})`;
-  playerHb.style.left = (P.x + P.ox) + 'px'; playerHb.style.top = (P.y + P.oy) + 'px';
+  playerEl.style.transform = `translate(${P.x}px,${P.y - 4}px) scaleX(${P.face})${crouching ? ' scaleY(0.68)' : ''}`;
+  playerHb.style.left = (P.x + P.ox) + 'px'; playerHb.style.top = (P.y + P.oy) + 'px'; playerHb.style.height = P.h + 'px';
   lavaEl.style.top = (lavaY - 17) + 'px';
   const target = Math.min(-VH * 0.3, P.y - VH * 0.55);
   camY += (target - camY) * Math.min(1, dt * 6);

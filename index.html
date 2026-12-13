@@ -39,9 +39,29 @@
 
     <!-- main menu + character select -->
     <div id="menu" class="screen">
+      <div class="menu-scene" aria-hidden="true">
+        <div class="menu-prop menu-door"></div>
+        <div class="menu-prop menu-chest"></div>
+        <div class="menu-prop menu-stal-l"></div>
+        <div class="menu-prop menu-stal-r"></div>
+        <div class="menu-prop torch1 menu-torch-l"></div>
+        <div class="menu-prop torch2 menu-torch-r"></div>
+      </div>
+
       <div id="title-screen">
-        <div class="logo">The Floor Is <span class="lava">Lava!</span></div>
-        <div class="mascot-wrap"><div id="mascot" class="sp"></div><div class="shadow"></div></div>
+        <div class="logo-wrap">
+          <i class="ico star menu-float-l"></i>
+          <div class="logo">The Floor Is <span class="lava">Lava!</span></div>
+          <i class="ico coin menu-float-r"></i>
+        </div>
+        <div class="mascot-wrap">
+          <div id="mascot" class="sp"></div>
+          <div class="menu-pedestal" aria-hidden="true">
+            <img src="Tiles_rock/tile1.png" alt="">
+            <img src="Tiles_rock/tile2.png" alt="">
+            <img src="Tiles_rock/tile3.png" alt="">
+          </div>
+        </div>
         <div class="row">
           <div class="btn green big" id="btnPlay">
             <svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 2.5v19" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 4.5c4.5-2.4 7.5 2.4 13 0v9.5c-5.5 2.4-8.500-2.4-13 0z" fill="#fff"/></svg>
@@ -51,8 +71,9 @@
         </div>
         <div id="how" class="say hidden">
           <b>How to play</b><br>
-          <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move<br>
-          <kbd>Space</kbd> or <kbd>&uarr;</kbd> to jump. Jump again in the air!<br>
+          <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move &middot; <kbd>&darr;</kbd> or <kbd>S</kbd> to crouch<br>
+          <kbd>Space</kbd> or <kbd>&uarr;</kbd> to jump (press again to double-jump)<br>
+          <kbd>Shift</kbd> or <kbd>X</kbd> to dash<br>
           Grab coins and stars. Touch a gnome to save your spot.<br>
           Climb up fast. Don&rsquo;t touch the lava!
         </div>
