@@ -194,8 +194,6 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
   font-size:32px;font-weight:800;color:var(--ink);text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.3)}
 .say.top,.say.shop-title{font-family:"LavaPixel","Helvetica Neue",Helvetica,Arial,sans-serif}
 .shop-bal{margin-left:18px}
-.say.top::after{content:"";position:absolute;left:50%;bottom:-15px;margin-left:-13px;width:20px;height:20px;background:rgba(255,255,255,.95);
-  border-right:3px solid #d6b68a;border-bottom:3px solid #d6b68a;transform:rotate(45deg)}
 #how{position:absolute;left:95px;right:95px;top:130px;z-index:5;font-size:20px;line-height:1.85;cursor:pointer;
   box-shadow:0 10px 24px rgba(0,0,0,.45)}
 #how b{font-family:"LavaPixel","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:28px;color:#b84500}

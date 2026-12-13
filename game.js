@@ -651,9 +651,21 @@ function newGame() {
 
 /* ---------- input ---------- */
 const keys = {}, swallow = new Set();
+let lastTapDir = 0, lastTapTime = 0, tapDashDir = 0;
 addEventListener('keydown', e => {
   if (swallow.has(e.code)) return;                          // a key the menu used must be released before it counts in-game
   if (state === 'menu') { if (menuKey(e.code)) { swallow.add(e.code); e.preventDefault(); } return; }
+  if (!e.repeat && (e.code === 'KeyA' || e.code === 'ArrowLeft' || e.code === 'KeyD' || e.code === 'ArrowRight')) {
+    const dir = (e.code === 'KeyD' || e.code === 'ArrowRight') ? 1 : -1;
+    const now = performance.now();
+    if (dir === lastTapDir && now - lastTapTime < 260) {
+      tapDashDir = dir;
+      lastTapDir = 0;
+    } else {
+      lastTapDir = dir;
+      lastTapTime = now;
+    }
+  }
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if ((e.code === 'KeyR' || e.code === 'Enter') && state === 'dead') newGame();
@@ -815,12 +827,13 @@ function frame(now) {
     const solids = [], ows = [], hzs = [], ladders = [];
     for (const p of near) { solids.push(...p.solids); ows.push(...p.ow); hzs.push(...p.hz); if (p.ladders) ladders.push(...p.ladders); }
 
-    // dash trigger & timers
+    // dash trigger & timers (Shift/X/K or double-tap A/D / Left/Right)
     if (dashCd > 0) dashCd = Math.max(0, dashCd - dt);
-    const dashPressed = !!DSH && !prevDash; prevDash = !!DSH;
+    const dashPressed = (!!DSH && !prevDash) || tapDashDir !== 0; prevDash = !!DSH;
+    const queuedDir = tapDashDir; tapDashDir = 0;
     if (dashPressed && dashCd <= 0 && dashT <= 0) {
       climbing = false;
-      dashDir = R ? 1 : L ? -1 : P.face;
+      dashDir = queuedDir || (R ? 1 : L ? -1 : P.face);
       P.face = dashDir;
       dashT = DASH_TIME; dashCd = DASH_CD; P.vy = 0;
       spawnDashDust(P.x, P.y, dashDir);
