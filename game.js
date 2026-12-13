@@ -377,25 +377,57 @@ function buildWallRow(r) {
 
 /* ---------- endless generation ---------- */
 const difficulty = () => Math.min(1, mainCount / 50);
-const TYPES = [                               // type, weight, min n, max n
-  ['mass', .44, 2, 8], ['slab', .10, 2, 4], ['thin', .07, 1, 3], ['float', .06, 2, 3],
-  ['bridge', .05, 3, 4], ['pillar', .11, 1, 1], ['table', .12, 3, 5]
+const clamp01 = v => Math.max(0, Math.min(1, v));
+/* type, weight when easy, weight when hard, min n, max n (hard levels favour small, precarious pieces) */
+const TYPES = [
+  ['mass', .44, .22, 2, 8], ['slab', .10, .10, 2, 4], ['thin', .07, .20, 1, 3], ['float', .06, .14, 2, 3],
+  ['bridge', .05, .08, 3, 4], ['pillar', .11, .12, 1, 1], ['table', .12, .12, 3, 5]
 ];
-function chooseType() {
-  let r = Math.random() * TYPES.reduce((s, t) => s + t[1], 0);
-  for (const t of TYPES) { if ((r -= t[1]) < 0) return [t[0], rint(t[2], t[3])]; }
+/* short memory of what was just built, so the generator can avoid repeating itself and clumping */
+let hist = [], lastDirs = [], lastType = '', lastN = 0, lastPool = -99, lastDip = false;
+function chooseType(d) {
+  const ws = TYPES.map(t => t[1] + (t[2] - t[1]) * d).map((w, i) => TYPES[i][0] === lastType ? w * .2 : w);
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < TYPES.length; i++) {
+    if ((r -= ws[i]) < 0) {
+      const [name, , , lo, hi] = TYPES[i], top = Math.max(lo, hi - Math.round((hi - lo) * .4 * d));
+      let n = rint(lo, top);
+      if (n === lastN && top > lo && Math.random() < .6) n = rint(lo, top);      // dodge same-size repeats
+      return [name, n];
+    }
+  }
   return ['mass', 3];
 }
-function massOpts(n) {
+function massOpts(n, d) {
   const r = Math.random(), rows = r < .1 ? 0 : r < .35 ? 1 : r < .65 ? 2 : r < .88 ? 3 : 4;
-  const o = { rows, belly: Math.random() < .35 };
-  if (n >= 7 && Math.random() < .6) o.inlay = Math.random() < .5 ? 'triple' : 'pair';
-  else if (n >= 6 && Math.random() < .55) o.inlay = 'pair';
-  else if (n >= 5 && Math.random() < .4) o.inlay = 'pit';
+  const o = { rows, belly: Math.random() < .3 + .25 * d };
+  if (n >= 7 && Math.random() < .55 + .25 * d) o.inlay = Math.random() < .5 ? 'triple' : 'pair';
+  else if (n >= 6 && Math.random() < .5 + .25 * d) o.inlay = 'pair';
+  else if (n >= 5 && Math.random() < .35 + .3 * d) o.inlay = 'pit';
   return o;
 }
-function blocked(c) {
-  const m = 8;
+/* pick an x in [lo,hi]: sample several spots and favour the one furthest from the last few platforms,
+   with plenty of noise so it never settles into a pattern and never hugs one side */
+function pickX(lo, hi, w, d = 0) {
+  if (Math.random() < .12) return Math.round(rand(lo, hi));
+  const recent = hist.slice(-4), mid = (gen.x0 + gen.x1) / 2;
+  let best = lo, bestS = -1e9;
+  for (let k = 0; k < 8; k++) {
+    const x = Math.round(rand(lo, hi)), cx = x + w / 2;
+    const near = recent.length ? Math.min(380, ...recent.map(h => Math.abs(cx - h))) : 380;
+    const dir = cx >= mid ? 1 : -1;
+    const streak = lastDirs.length >= 2 && lastDirs.slice(-2).every(v => v === dir);
+    const gx = Math.max(0, x > gen.x1 ? x - gen.x1 : gen.x0 - (x + w));     // jump distance this spot would demand
+    const sc = near + rand(0, 130) - (streak ? 90 : 0) + d * 1.3 * Math.min(gx, 170);
+    if (sc > bestS) { bestS = sc; best = x; }
+  }
+  return best;
+}
+const remember = (cx, mid) => {
+  hist.push(cx); if (hist.length > 8) hist.shift();
+  lastDirs.push(cx >= mid ? 1 : -1); if (lastDirs.length > 3) lastDirs.shift();
+};
+function blocked(c, m = 14) {
   return platforms.some(q => q.c.bx1 + m > c.bx0 && q.c.bx0 - m < c.bx1 && q.c.by1 + m > c.by0 && q.c.by0 - m < c.by1);
 }
 function freeSpot(x, y) {
@@ -417,22 +449,32 @@ function coinArc(p, c, surf) {
 function addMain() {
   mainCount++;
   const isCp = mainCount % 10 === 0;
+  const d0 = difficulty();
+  const d = clamp01(d0 + rand(-.18, .18));                 // each step has its own difficulty: easy and brutal stretches mix
+  const poolWanted = !isCp && mainCount - lastPool >= 4 && Math.random() < .16 + .1 * d0;   // random big lava pools, no fixed rhythm
+  const dipWanted = !isCp && mainCount > 4 && !lastDip && Math.random() < .08;              // now and then the route steps down
   for (let attempt = 0; attempt < 16; attempt++) {
-    const pool = !isCp && mainCount % 6 === 3 && attempt < 12;          // every few platforms: a wide rock with a big lava pool
-    let [type, n] = isCp ? ['mass', 5] : pool ? ['mass', rint(6, 8)] : chooseType();
+    const pool = poolWanted && attempt < 12;
+    let [type, n] = isCp ? ['mass', 5] : pool ? ['mass', rint(6, 8)] : chooseType(d);
     if (attempt > 12) { type = 'thin'; n = rint(2, 4); }
-    const d = difficulty(), GAP = 105 + 30 * d;
-    const surf = Math.round(gen.surf - rand(78, 112 + 8 * d)), w = n * T;
+    const w = n * T;
+    // vertical step: skewed towards small steps early and big climbs late; later attempts ease off
+    const dip = dipWanted && attempt < 8;
+    const hiRise = 112 + 28 * d;
+    const rise = dip ? -rand(15, 45)
+               : 78 + (hiRise - 78) * Math.pow(Math.random(), 1.3 - d) - Math.min(attempt, 8) * 4;
+    const surf = Math.round(gen.surf - rise);
+    // horizontal reach shrinks as the climb gets steeper, so every jump stays possible but harder jumps are tighter
+    const G = Math.min(110 + 55 * d, 70 + (150 - Math.max(rise, 0)) * 1.6);
     const [lw, rw] = wallExtent(surf - 130, surf + 290);
-    const lo = Math.max(lw + 6, gen.x0 - GAP - w), hi = Math.min(W - rw - w - 6, gen.x1 + GAP);
+    const lo = Math.max(lw + 6, gen.x0 - G - w), hi = Math.min(W - rw - w - 6, gen.x1 + G);
     if (hi < lo) continue;
-    const r = Math.random();
-    const x = Math.round(Math.max(lo, Math.min(hi, r < .5 ? rand(lo, hi) : r < .75 ? lo + rand(0, 50) : hi - rand(0, 50))));
+    const x = pickX(lo, hi, w, d);
     let opt = {};
     if (type === 'mass') {
       if (isCp) opt = { rows: 1 };
-      else if (pool) opt = { rows: rint(0, 2), inlay: n >= 7 && Math.random() < .5 ? 'triple' : 'pair', belly: Math.random() < .3 };
-      else { opt = massOpts(n); if (attempt >= 5) opt.rows = Math.min(opt.rows, 1); }
+      else if (pool) opt = { rows: rint(0, 2), inlay: n >= 7 && Math.random() < .5 ? 'triple' : 'pair', belly: Math.random() < .3 + .2 * d };
+      else { opt = massOpts(n, d); if (attempt >= 5) opt.rows = Math.min(opt.rows, 1); }
     }
     const c = build(type, n, x, surf, opt);
     if (blocked(c)) continue;
@@ -445,17 +487,23 @@ function addMain() {
       p.els.push(g); p.gnome = { el: g, x: cx - 16, y: c.surf - 60, w: 32, h: 60, on: false, surf: c.surf, cx };
       const hbx = hbox(cx - 16, c.surf - 60, 32, 60, 'cp'); p.els.push(hbx);
     }
+    const mid = (gen.x0 + gen.x1) / 2;
     gen = { x0: c.x0, x1: c.x1, surf };
-    // optional extra platform off to the side
-    if (!isCp && Math.random() < .35) {
+    remember((c.x0 + c.x1) / 2, mid);
+    lastType = type; lastN = n; lastDip = rise < 0; if (pool) lastPool = mainCount;
+    // optional extra platform off to the side (a side route or a decoy); rarer as the game gets harder
+    if (!isCp && Math.random() < .38 - .14 * d0) {
       for (let k = 0; k < 6; k++) {
-        const [t2, n2] = pick([['thin', rint(2, 3)], ['slab', rint(2, 4)], ['float', 2], ['mass', rint(2, 3)], ['pillar', 1]]);
-        const s2 = Math.round(surf + rand(-40, 40)), [lw2, rw2] = wallExtent(s2 - 130, s2 + 290);
-        if (W - rw2 - n2 * T - 6 < lw2 + 6) continue;
-        const x2 = Math.round(rand(lw2 + 6, W - rw2 - n2 * T - 6));
+        const [t2, n2] = pick([['thin', rint(2, 3)], ['slab', rint(2, 4)], ['float', 2], ['float', 3], ['mass', rint(2, 3)], ['pillar', 1], ['table', 3]]);
+        const s2 = Math.round(surf + rand(-70, 50)), [lw2, rw2] = wallExtent(s2 - 130, s2 + 290);
+        const lo2 = lw2 + 6, hi2 = W - rw2 - n2 * T - 6;
+        if (hi2 < lo2) continue;
+        const x2 = pickX(lo2, hi2, n2 * T);
         const c2 = build(t2, n2, x2, s2, t2 === 'mass' ? { rows: rint(0, 1) } : {});
-        if (blocked(c2) || (c2.bx1 > c.bx0 - 30 && c2.bx0 < c.bx1 + 30)) continue;
-        const p2 = commit(c2); decorate(p2); break;
+        if (blocked(c2, 22) || (c2.bx1 > c.bx0 - 30 && c2.bx0 < c.bx1 + 30)) continue;
+        const p2 = commit(c2); decorate(p2);
+        hist.push((c2.x0 + c2.x1) / 2); if (hist.length > 8) hist.shift();
+        break;
       }
     }
     return;
@@ -475,6 +523,7 @@ function buildLevel() {
   g.els.push(sprite('decor', 'torch2', 640, 0, 'floor', 'torch2', c.z + 3));
   g.els.push(sprite('decor', 'mush6', 470, 0, 'floor', '', c.z + 3));
   gen = { x0: 330, x1: 630, surf: 0 }; mainCount = 0;
+  hist = []; lastDirs = []; lastType = ''; lastN = 0; lastPool = -99; lastDip = false;
 }
 
 /* ---------- player ---------- */
