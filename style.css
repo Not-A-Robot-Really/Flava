@@ -16,8 +16,8 @@ img,div{image-rendering:pixelated}
 .tile.bridge{width:64px;height:64px}
 .spr{position:absolute;background-repeat:no-repeat;pointer-events:none}
 
-/* player (statue sprite from the zip) */
-#player{position:absolute;left:0;top:0;z-index:1000000000;width:64px;height:64px;background:url(Details/marker_statue1.png);transform-origin:32px 32px}
+/* player: the chosen hero's sprite sheet (set by game.js) */
+#player{position:absolute;left:0;top:0;z-index:1000000000;width:64px;height:64px;background-repeat:no-repeat;transform-origin:32px 32px}
 
 /* checkpoint gnome: grey until touched */
 .gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
@@ -117,3 +117,78 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 
 #player.dj{animation:djflash .22s ease-out}
 @keyframes djflash{0%{filter:brightness(2.2) drop-shadow(0 0 6px #fff)}100%{filter:none}}
+
+/* ---------- Scratch-style menu + character select ---------- */
+:root{--blue:#4C97FF;--blue-d:#3373CC;--green:#59C059;--green-d:#389438;--ink:#575E75;--edge:#CBD7EA}
+#mute{z-index:30}
+.hidden{display:none !important}
+.screen{position:absolute;inset:0;z-index:20;overflow:hidden;color:var(--ink);
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  background:radial-gradient(circle,#c4d9f5 2px,transparent 2.6px) 0 0/28px 28px,#E5F0FF}
+#title-screen,#pick-screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center}
+#title-screen{padding-top:30px}
+#pick-screen{padding-top:20px}
+
+/* big chunky title with an outline, like the Scratch logo */
+.logo{--o:#3373CC;font-size:70px;font-weight:900;line-height:1;white-space:nowrap;color:#fff;letter-spacing:-1px;
+  text-shadow:-4px -4px 0 var(--o),0 -4px 0 var(--o),4px -4px 0 var(--o),-4px 0 0 var(--o),4px 0 0 var(--o),
+              -4px 4px 0 var(--o),0 4px 0 var(--o),4px 4px 0 var(--o),0 10px 0 var(--o)}
+.logo .lava{--o:#CF6A00;color:#FFD500;
+  text-shadow:-4px -4px 0 var(--o),0 -4px 0 var(--o),4px -4px 0 var(--o),-4px 0 0 var(--o),4px 0 0 var(--o),
+              -4px 4px 0 var(--o),0 4px 0 var(--o),4px 4px 0 var(--o),0 10px 0 var(--o)}
+
+/* animated hero sprites: --s is the drawn size, --idle / --run are the sprite sheets */
+.sp{width:var(--s,128px);height:var(--s,128px);background:var(--idle) 0 0/calc(var(--s,128px)*4) var(--s,128px) no-repeat;
+  animation:idleN .8s steps(4) infinite}
+@keyframes idleN{to{background-position-x:calc(var(--s,128px) * -4)}}
+@keyframes runN{to{background-position-x:calc(var(--s,128px) * -6)}}
+.mascot-wrap{position:relative;margin-top:22px;animation:bob 1.6s ease-in-out infinite}
+#mascot{--s:176px}
+.mascot-wrap .shadow{position:absolute;left:50%;bottom:-6px;width:110px;height:16px;margin-left:-55px;
+  border-radius:50%;background:rgba(51,115,204,.25);z-index:-1}
+@keyframes bob{50%{transform:translateY(-8px)}}
+
+/* Scratch-like buttons */
+.row{display:flex;gap:22px;align-items:center;margin-top:22px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 30px;border-radius:16px;border:3px solid;
+  font-size:26px;font-weight:800;color:#fff;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.18);
+  transition:transform .08s,filter .12s}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.btn.big{font-size:34px;padding:12px 40px}
+.btn.green{background:var(--green);border-color:var(--green-d)}
+.btn.blue{background:var(--blue);border-color:var(--blue-d)}
+.btn.gray{background:#fff;color:var(--ink);border-color:var(--edge)}
+
+/* speech bubble (Scratch "say" block) */
+.say{position:relative;background:#fff;border:3px solid var(--edge);border-radius:26px;padding:14px 32px;
+  font-size:34px;font-weight:800;color:var(--ink);text-align:center}
+.say.top::after{content:"";position:absolute;left:50%;bottom:-15px;margin-left:-13px;width:20px;height:20px;background:#fff;
+  border-right:3px solid var(--edge);border-bottom:3px solid var(--edge);transform:rotate(45deg)}
+#how{position:absolute;left:110px;right:110px;top:150px;z-index:5;font-size:22px;line-height:1.9;cursor:pointer;
+  box-shadow:0 8px 0 rgba(51,115,204,.25)}
+#how b{font-size:30px;color:var(--blue-d)}
+kbd{display:inline-block;min-width:24px;padding:0 8px;border:2px solid var(--edge);border-bottom-width:4px;border-radius:8px;
+  background:#fff;font:700 18px/1.4 inherit;color:var(--ink)}
+
+/* hero cards (like Scratch's sprite tiles) */
+#cards{display:flex;gap:26px;margin-top:36px}
+.card{position:relative;width:200px;height:224px;box-sizing:border-box;border:5px solid var(--edge);border-radius:22px;
+  background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12px;
+  cursor:pointer;box-shadow:0 6px 0 #B9C8E0;transition:transform .12s,border-color .12s,background .12s}
+.card:hover{transform:translateY(-6px)}
+.card .sp{--s:128px}
+.card:hover .sp,.card.sel .sp{background-image:var(--run);background-size:calc(var(--s) * 6) var(--s);animation:runN .55s steps(6) infinite}
+.card .nm{font-size:30px;font-weight:800;margin-top:2px}
+.card.sel{border-color:var(--blue);background:#E5F0FF;box-shadow:0 6px 0 var(--blue-d),0 0 0 6px rgba(76,151,255,.3);
+  transform:translateY(-10px)}
+.card.sel .nm{color:var(--blue-d)}
+.card.sel::after{content:"\2714";position:absolute;right:-12px;top:-14px;width:34px;height:34px;border-radius:50%;
+  background:var(--blue);border:3px solid #fff;color:#fff;font-size:18px;line-height:34px;text-align:center}
+
+/* lava strip along the bottom of the menu, from the lava tiles */
+.menu-lava{position:absolute;left:0;right:0;bottom:0;height:84px;pointer-events:none;
+  background:url(Tiles_lava/lava_tile3.png) 0 0/64px 64px repeat-x,url(Tiles_lava/lava_tile2.png) 0 63px/64px 64px repeat-x}
+
+/* game over screen: second button */
+button.alt{background:var(--blue);margin-top:10px;font-size:18px;padding:7px 22px}

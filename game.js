@@ -536,6 +536,34 @@ const lavaSpeed = () => Math.min(260, 22 + playTime * 0.35 + playTime * playTime
 const score = () => bestM + coins * 10 + stars * 50;
 const playerHb = hbox(0, 0, P.w, P.h, 'player');
 
+/* ---------- heroes (sprite sheets are 32x32 frames, drawn at 2x) ---------- */
+/* to rename a hero or change the order, edit this list */
+const HEROES = [
+  { name: 'James',  dir: '1 Pink_Monster',  file: 'Pink_Monster' },
+  { name: 'George', dir: '2 Owlet_Monster', file: 'Owlet_Monster' },
+  { name: 'Hanna',  dir: '3 Dude_Monster',  file: 'Dude_Monster' }
+];
+const ANIM = { idle: ['Idle', 4, 6], run: ['Run', 6, 12], jump: ['Jump', 8, 0], death: ['Death', 8, 9] };   // file part, frames, fps
+const sheetUrl = (h, a) => encodeURI(`${h.dir}/${h.file}_${ANIM[a][0]}_${ANIM[a][1]}.png`);
+let heroIdx = 0;
+try { const v = parseInt(localStorage.getItem('lavaHero'), 10); if (v >= 0 && v < HEROES.length) heroIdx = v; } catch (e) {}
+HEROES.forEach(h => Object.keys(ANIM).forEach(a => { new Image().src = sheetUrl(h, a); }));   // preload so animations never flicker
+let animName = '', animT = 0;
+function drawPlayer(dt) {
+  const name = state === 'dead' ? 'death' : !P.on ? 'jump' : P.vx ? 'run' : 'idle';
+  if (name !== animName) {
+    animName = name; animT = 0;
+    playerEl.style.backgroundImage = `url("${sheetUrl(HEROES[heroIdx], name)}")`;
+    playerEl.style.backgroundSize = `${ANIM[name][1] * 64}px 64px`;
+  }
+  animT += dt;
+  const [, n, fps] = ANIM[name];
+  const f = name === 'jump' ? (P.vy < -250 ? 3 : P.vy < 0 ? 4 : P.vy < 250 ? 5 : 6)      // pose follows how fast we rise or fall
+          : name === 'death' ? Math.min(n - 1, Math.floor(animT * fps))
+          : Math.floor(animT * fps) % n;
+  playerEl.style.backgroundPosition = `${-f * 64}px 0`;
+}
+
 function respawn() {
   P.x = cp.cx - P.ox - P.w / 2; P.y = cp.surf - P.h - P.oy; P.vx = P.vy = 0; P.on = true;
   lavaY = cp.surf + Math.max(cp.drop, lavaSpeed() * 5);
@@ -547,14 +575,16 @@ function newGame() {
 }
 
 /* ---------- input ---------- */
-const keys = {};
+const keys = {}, swallow = new Set();
 addEventListener('keydown', e => {
+  if (swallow.has(e.code)) return;                          // a key the menu used must be released before it counts in-game
+  if (state === 'menu') { if (menuKey(e.code)) { swallow.add(e.code); e.preventDefault(); } return; }
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if ((e.code === 'KeyR' || e.code === 'Enter') && state === 'dead') respawn();
   if (e.code === 'KeyH') document.body.classList.toggle('debug');
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => { keys[e.code] = false; swallow.delete(e.code); });
 const hold = (id, code) => {
   const b = $(id);
   b.addEventListener('pointerdown', e => { keys[code] = true; e.preventDefault(); });
@@ -786,7 +816,8 @@ function frame(now) {
   updateFx(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
-  playerEl.style.transform = `translate(${P.x}px,${P.y}px) scaleX(${P.face})`;
+  drawPlayer(dt);
+  playerEl.style.transform = `translate(${P.x}px,${P.y - 4}px) scaleX(${P.face})`;
   playerHb.style.left = (P.x + P.ox) + 'px'; playerHb.style.top = (P.y + P.oy) + 'px';
   lavaEl.style.top = (lavaY - 17) + 'px';
   const target = Math.min(-VH * 0.3, P.y - VH * 0.55);
@@ -796,5 +827,56 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+/* ---------- menu and character select ---------- */
+let screen = 'title';
+const cardsEl = $('cards');
+HEROES.forEach((h, i) => {
+  const c = document.createElement('div'); c.className = 'card';
+  c.style.setProperty('--idle', `url("${sheetUrl(h, 'idle')}")`);
+  c.style.setProperty('--run', `url("${sheetUrl(h, 'run')}")`);
+  c.innerHTML = '<div class="sp"></div><div class="nm"></div>';
+  c.lastChild.textContent = h.name;
+  c.onclick = () => pickHero(i);
+  cardsEl.appendChild(c);
+});
+function pickHero(i) {
+  heroIdx = (i + HEROES.length) % HEROES.length; animName = '';
+  [...cardsEl.children].forEach((c, k) => c.classList.toggle('sel', k === heroIdx));
+  $('mascot').style.setProperty('--idle', `url("${sheetUrl(HEROES[heroIdx], 'idle')}")`);
+  try { localStorage.setItem('lavaHero', heroIdx); } catch (e) {}
+}
+function showScreen(name) {
+  screen = name; $('how').classList.add('hidden');
+  $('title-screen').classList.toggle('hidden', name !== 'title');
+  $('pick-screen').classList.toggle('hidden', name !== 'pick');
+}
+function goToMenu() {
+  state = 'menu'; $('msg').style.display = 'none'; music.playbackRate = 1;
+  for (const k in keys) keys[k] = false;
+  showScreen('title'); $('menu').classList.remove('hidden');
+}
+function startGame() { $('menu').classList.add('hidden'); newGame(); }
+function menuKey(code) {
+  const go = code === 'Enter' || code === 'Space';
+  if (screen === 'title') {
+    if (code === 'Escape' && !$('how').classList.contains('hidden')) { $('how').classList.add('hidden'); return true; }
+    if (go) { showScreen('pick'); return true; }
+  } else {
+    if (code === 'ArrowLeft' || code === 'KeyA') { pickHero(heroIdx - 1); return true; }
+    if (code === 'ArrowRight' || code === 'KeyD') { pickHero(heroIdx + 1); return true; }
+    if (go) { startGame(); return true; }
+    if (code === 'Escape' || code === 'Backspace') { showScreen('title'); return true; }
+  }
+  return false;
+}
+$('btnPlay').onclick = () => showScreen('pick');
+$('btnHow').onclick = () => $('how').classList.toggle('hidden');
+$('how').onclick = () => $('how').classList.add('hidden');
+$('btnBack').onclick = () => showScreen('title');
+$('btnGo').onclick = startGame;
+$('tomenu').onclick = goToMenu;
+
 newGame();
+pickHero(heroIdx);
+goToMenu();
 requestAnimationFrame(frame);
