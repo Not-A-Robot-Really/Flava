@@ -63,6 +63,7 @@ img,div{image-rendering:pixelated}
 .hb.ow{border:2px solid #4cf;background:rgba(0,200,255,.3)}
 .hb.hz{border:2px solid #f33;background:rgba(255,0,0,.25)}
 .hb.cp{border:2px solid #ff0}
+.hb.lad{border:2px solid #f0f;background:rgba(255,0,255,.18)}
 .hb.player{border:2px solid #fff}
 
 #hud{position:absolute;left:12px;top:10px;color:#fff;font-weight:700;font-size:20px;
@@ -191,7 +192,8 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 /* speech bubble */
 .say{position:relative;background:rgba(255,255,255,.95);border:3px solid #d6b68a;border-radius:22px;padding:14px 32px;
   font-size:32px;font-weight:800;color:var(--ink);text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.3)}
-.say.top{font-family:"LavaPixel","Helvetica Neue",Helvetica,Arial,sans-serif}
+.say.top,.say.shop-title{font-family:"LavaPixel","Helvetica Neue",Helvetica,Arial,sans-serif}
+.shop-bal{margin-left:18px}
 .say.top::after{content:"";position:absolute;left:50%;bottom:-15px;margin-left:-13px;width:20px;height:20px;background:rgba(255,255,255,.95);
   border-right:3px solid #d6b68a;border-bottom:3px solid #d6b68a;transform:rotate(45deg)}
 #how{position:absolute;left:95px;right:95px;top:130px;z-index:5;font-size:20px;line-height:1.85;cursor:pointer;
