@@ -29,15 +29,14 @@ const SP = {
   stac1: [D + 'stalactite1.png', 32, 32, 26, 6],  stac2: [D + 'stalactite2.png', 64, 64, 56, 8],
   stac3: [D + 'stalactite3.png', 128, 128, 99, 28], stac4: [D + 'stalactite4.png', 128, 128, 107, 21],
   stac5: [D + 'stalactite5.png', 128, 128, 118, 9],
-  hole1: [D + 'hole1.png', 64, 64, 53, 10],       hole2: [D + 'hole2.png', 64, 64, 53, 10],
-  door:  [D + 'door.png', 128, 128, 106, 21],     chest: [D + 'chest.png', 64, 64, 58, 6],
+  hole1: [D + 'hole1.png', 32, 32, 31, 1],        hole2: [D + 'hole2.png', 64, 64, 53, 10],
+  door:  [D + 'door.png', 128, 128, 106, 21],     chest: [D + 'chest.png', 64, 64, 49, 14],
   trap2: [D + 'trap2.png', 128, 128, 96, 32],     trap3: [D + 'trap3.png', 128, 128, 98, 35],
   torch1: [D + 'torch1_1.png', 64, 64, 50, 13],   torch2: [D + 'torch2_1.png', 64, 64, 60, 9],
   torch3: [D + 'torch3_1.png', 64, 64, 60, 9],    gnome: [D + 'marker_statue3.png', 64, 64, 62, 2],
-  statue1: [D + 'marker_statue1.png', 64, 64, 60, 4], statue2: [D + 'marker_statue2.png', 64, 64, 60, 4],
-  statue4: [D + 'marker_statue4.png', 64, 64, 60, 4],
-  stalag1: [D + 'stalagnate1.png', 64, 128, 122, 6], stalag2: [D + 'stalagnate2.png', 64, 128, 122, 6],
-  stair1: [D + 'stair1.png', 64, 64, 60, 4],      stair2: [D + 'stair2.png', 64, 64, 60, 4]
+  statue1: [D + 'marker_statue1.png', 64, 64, 62, 2], statue2: [D + 'marker_statue2.png', 64, 64, 62, 2],
+  statue4: [D + 'marker_statue4.png', 64, 64, 62, 2],
+  stalag1: [D + 'stalagnate1.png', 128, 128, 104, 23], stalag2: [D + 'stalagnate2.png', 256, 256, 204, 52]
 };
 
 
@@ -243,6 +242,90 @@ function buildTable(c, n) {
   c.bottom = c.y0 + 48;
 }
 
+function buildArch(c, n) {
+  const m = Math.max(4, n);
+  // left and right anchored rock piers
+  put(c, 1, 0, 0); put(c, 4, 0, 1); put(c, 9, 0, 2);
+  put(c, 3, m - 1, 0); put(c, 6, m - 1, 1); put(c, 7, m - 1, 2);
+  c.solids.push(
+    { x: c.x + TI[1][0], y: c.surf, w: T - TI[1][0], h: 2 * T - 14 + 30 },
+    { x: c.x + (m - 1) * T, y: c.surf, w: TI[3][1], h: 2 * T - 14 + 30 }
+  );
+  // rope bridge spanning between the piers (walkable line matches c.surf)
+  const bCols = m - 2;
+  for (let i = 0; i < bCols; i++) {
+    const bId = i === 0 ? 'B1' : i === bCols - 1 ? 'B3' : 'B2';
+    put(c, bId, 1 + i, 0, -30, true);
+  }
+  c.ow.push({ x: c.x + T, y: c.surf, w: bCols * T, h: 6 });
+  c.walk.push({ x0: c.x + TI[1][0], x1: c.x + (m - 1) * T + TI[3][1], top: c.surf });
+  c.bottom = c.y0 + 2 * T + 44;
+}
+function buildTiered(c, n) {
+  const m = Math.max(4, n);
+  // lower solid rock base
+  const cap = [];
+  for (let i = 0; i < m; i++) {
+    const id = i === 0 ? 1 : i === m - 1 ? 3 : 2;
+    put(c, id, i, 0); cap.push({ col: i, id });
+  }
+  for (let i = 0; i < m; i++) {
+    const id = i === 0 ? pick([9, 23]) : i === m - 1 ? pick([7, 24]) : 8;
+    put(c, id, i, 1);
+  }
+  capRuns(c, cap, true, c.y0 + T + 28);
+  // upper one-way terrace offset to left or right
+  const upN = Math.min(3, Math.max(2, m - 2));
+  const onRight = Math.random() < .5;
+  const upCol = onRight ? m - upN : 0;
+  const tierH = 118;
+  const upSurf = c.surf - tierH;
+  const upY0 = upSurf - 14;
+  for (let i = 0; i < upN; i++) {
+    const id = i === 0 ? 29 : i === upN - 1 ? 31 : 30;
+    const tx = c.x + (upCol + i) * T, ty = upY0;
+    c.tiles.push({ spec: id, tx, ty, bridge: false });
+    c.bx0 = Math.min(c.bx0, tx); c.bx1 = Math.max(c.bx1, tx + T);
+    c.by0 = Math.min(c.by0, ty);
+  }
+  const ux0 = c.x + upCol * T + TI[29][0], ux1 = c.x + (upCol + upN - 1) * T + TI[31][1];
+  c.ow.push({ x: ux0, y: upSurf, w: ux1 - ux0, h: 6 });
+  c.walk.push({ x0: ux0, x1: ux1, top: upSurf });
+  // connected ladder linking lower deck to upper terrace
+  const lx = onRight ? ux0 + 28 : ux1 - 28;
+  c.ladderSpec = { cx: lx, topY: upSurf, bottomY: c.surf };
+  c.topSurf = upSurf; c.topX0 = ux0; c.topX1 = ux1;
+  c.bottom = c.y0 + T + 48;
+}
+function buildSteps(c, n) {
+  const dir = Math.random() < .5 ? 1 : -1;
+  const w1 = 2, w2 = 2, stepH = 74;
+  const col1 = dir > 0 ? 0 : Math.max(2, n - w1);
+  const col2 = dir > 0 ? col1 + 2 : Math.max(0, col1 - 2);
+  // lower ledge
+  for (let i = 0; i < w1; i++) {
+    const id = i === 0 ? 29 : 31;
+    put(c, id, col1 + i, 0);
+  }
+  const lx0 = c.x + col1 * T + TI[29][0], lx1 = c.x + (col1 + w1 - 1) * T + TI[31][1];
+  c.ow.push({ x: lx0, y: c.surf, w: lx1 - lx0, h: 6 });
+  c.walk.push({ x0: lx0, x1: lx1, top: c.surf });
+  // upper ledge
+  const upSurf = c.surf - stepH, upY0 = upSurf - 14;
+  for (let i = 0; i < w2; i++) {
+    const id = i === 0 ? 29 : 31;
+    const tx = c.x + (col2 + i) * T, ty = upY0;
+    c.tiles.push({ spec: id, tx, ty, bridge: false });
+    c.bx0 = Math.min(c.bx0, tx); c.bx1 = Math.max(c.bx1, tx + T);
+    c.by0 = Math.min(c.by0, ty);
+  }
+  const ux0 = c.x + col2 * T + TI[29][0], ux1 = c.x + (col2 + w2 - 1) * T + TI[31][1];
+  c.ow.push({ x: ux0, y: upSurf, w: ux1 - ux0, h: 6 });
+  c.walk.push({ x0: ux0, x1: ux1, top: upSurf });
+  c.topSurf = upSurf; c.topX0 = ux0; c.topX1 = ux1;
+  c.bottom = c.y0 + 48;
+}
+
 function build(type, n, x, surf, opt = {}) {
   const c = Ctx(x, surf); c.type = type; c.n = n;
   if (type === 'ground') buildGround(c, n);
@@ -253,6 +336,9 @@ function build(type, n, x, surf, opt = {}) {
   else if (type === 'bridge') buildBridge(c, n);
   else if (type === 'pillar') buildPillar(c);
   else if (type === 'table') buildTable(c, n);
+  else if (type === 'arch') buildArch(c, n);
+  else if (type === 'tiered') buildTiered(c, n);
+  else if (type === 'steps') buildSteps(c, n);
   c.x0 = Math.min(...c.walk.map(w => w.x0)); c.x1 = Math.max(...c.walk.map(w => w.x1));
   // overlap checks use the real collision shapes, not the dangling stalactite tips
   let yb = c.surf + 10;
@@ -282,27 +368,39 @@ function commit(c) {
   for (const s of c.ow) p.els.push(hbox(s.x, s.y, s.w, 6, 'ow'));
   for (const s of c.hz) p.els.push(hbox(s.x, s.y, s.w, s.h, 'hz'));
   c.z = z;
+  if (c.ladderSpec) addLadder(p, c.ladderSpec.cx, c.ladderSpec.topY, c.ladderSpec.bottomY, z + 3, true);
   platforms.push(p);
   return p;
 }
 
-/* climbable ladder made from Details/stair1..3.png */
-function addLadder(p, cx, topY, segs, z) {
-  const step = 48;
+/* seamless climbable ladder connecting topY down to bottomY, clipped flush on bottomY */
+function addLadder(p, cx, topY, bottomY, z, withCoins = false) {
+  const span = bottomY - topY;
+  if (span < 56) return null;
+  const topPad = 24, totalH = Math.round(span + topPad);
+  const segs = Math.max(2, Math.ceil(totalH / T));
+  const wrap = document.createElement('div');
+  wrap.style.cssText = `position:absolute;left:${Math.round(cx - 32)}px;top:${Math.round(topY - topPad)}px;width:${T}px;height:${totalH}px;overflow:hidden;pointer-events:none;z-index:${z}`;
   for (let i = 0; i < segs; i++) {
     const img = i === 0 ? 'stair1.png' : i === segs - 1 ? 'stair3.png' : 'stair2.png';
     const d = document.createElement('div');
     d.className = 'spr';
-    d.style.width = '64px'; d.style.height = '64px';
-    d.style.backgroundImage = `url(${D + img})`;
-    d.style.left = (cx - 32) + 'px'; d.style.top = (topY + i * step) + 'px';
-    d.style.zIndex = z;
-    layers.decor.appendChild(d); p.els.push(d);
+    d.style.cssText = `left:0;top:${i * T}px;width:${T}px;height:${T}px;background-image:url(${D + img});background-size:${T}px ${T}px`;
+    wrap.appendChild(d);
   }
-  const lb = { x: cx - 18, y: topY - 10, w: 36, h: segs * step + 18 };
+  layers.decor.appendChild(wrap); p.els.push(wrap);
+  const lb = { x: Math.round(cx - 18), y: Math.round(topY - 12), w: 36, h: Math.round(span + 14) };
   p.ladders.push(lb);
   p.els.push(hbox(lb.x, lb.y, lb.w, lb.h, 'lad'));
   p.c.by1 = Math.max(p.c.by1, lb.y + lb.h);
+  if (withCoins && span >= 96) {
+    const count = Math.min(3, Math.floor(span / 46));
+    for (let k = 1; k <= count; k++) {
+      const cy = topY + (span * k) / (count + 1);
+      if (freeSpot(cx, cy)) item(p, 'coin', cx, cy, z + 1);
+    }
+  }
+  return lb;
 }
 
 /* collectibles: animated coins and stars from the Items folder */
@@ -314,32 +412,65 @@ function item(p, kind, cx, cy, z) {
   p.items.push({ x: cx - 12, y: cy - 12, w: 24, h: 24, el: d, kind, got: false });
 }
 const MUSH = ['mush1', 'mush2', 'mush3', 'mush4', 'mush5', 'mush6', 'mush7'];
-/* mushrooms, torches, stalagmites and collectibles along walkable surfaces */
+/* mushrooms, torches, stalagmites, chests/statues and collectibles along walkable surfaces without overlapping */
 function sprinkle(p, segs, z, noItems) {
   if (!segs.length) return;
-  const seg = () => { const s = pick(segs); return { s, x: rand(s.x0 + 18, Math.max(s.x0 + 19, s.x1 - 18)) }; };
-  const add = (key, cls = '') => { const q = seg(); p.els.push(sprite('decor', key, q.x, q.s.top, 'floor', cls, z)); };
-  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .3) { const k = pick(['torch1', 'torch2', 'torch3']); add(k, k); }
-  if (Math.random() < .26) add(pick(MUSH));
-  if (Math.random() < .16) add(pick(['stal1', 'stal2', 'stal3']));
-  if (segs.some(w => w.x1 - w.x0 >= 150) && Math.random() < .16) add(pick(['chest', 'statue1', 'statue2', 'statue4', 'stair1', 'stair2']));
+  const used = [];
+  if (p.ladders) for (const l of p.ladders) used.push(l.x + l.w / 2);
+  const pickSpot = (minW = 40) => {
+    const valid = segs.filter(s => s.x1 - s.x0 >= minW);
+    if (!valid.length) return null;
+    for (let k = 0; k < 8; k++) {
+      const s = pick(valid), x = rand(s.x0 + 22, s.x1 - 22);
+      if (used.every(ux => Math.abs(ux - x) >= 44) && freeSpot(x, s.top - 16)) {
+        used.push(x);
+        return { s, x };
+      }
+    }
+    return null;
+  };
+  const add = (key, cls = '', minW = 44) => {
+    const q = pickSpot(minW);
+    if (q) p.els.push(sprite('decor', key, q.x, q.s.top, 'floor', cls, z));
+  };
+  if (Math.random() < .32) { const k = pick(['torch1', 'torch2', 'torch3']); add(k, k, 96); }
+  if (Math.random() < .26) add(pick(MUSH), '', 44);
+  if (Math.random() < .16) add(pick(['stal1', 'stal2', 'stal3']), '', 56);
+  if (Math.random() < .16) add(pick(['chest', 'statue1', 'statue2', 'statue4']), '', 140);
   if (noItems) return;
-  if (Math.random() < .42) {
-    const q = seg(), n = rint(1, 3), x0 = q.x - (n - 1) * 17;
-    for (let i = 0; i < n; i++) item(p, 'coin', Math.max(q.s.x0 + 10, Math.min(q.s.x1 - 10, x0 + i * 34)), q.s.top - 28, z + 1);
-  } else if (Math.random() < .22) { const q = seg(); item(p, 'star', q.x, q.s.top - 40, z + 1); }
+  if (p.c && p.c.type === 'tiered' && p.c.topSurf !== undefined && Math.random() < .6) {
+    const sx = (p.c.topX0 + p.c.topX1) / 2;
+    if (freeSpot(sx, p.c.topSurf - 36)) item(p, 'star', sx, p.c.topSurf - 36, z + 1);
+    return;
+  }
+  if (Math.random() < .45) {
+    const valid = segs.filter(s => s.x1 - s.x0 >= 64);
+    if (valid.length) {
+      const s = pick(valid), maxN = Math.min(3, Math.floor((s.x1 - s.x0 - 24) / 34));
+      const n = rint(1, Math.max(1, maxN));
+      const cx = rand(s.x0 + 18 + (n - 1) * 17, s.x1 - 18 - (n - 1) * 17);
+      const x0 = cx - (n - 1) * 17;
+      for (let i = 0; i < n; i++) {
+        const ix = x0 + i * 34, iy = s.top - 26;
+        if (freeSpot(ix, iy)) item(p, 'coin', ix, iy, z + 1);
+      }
+    }
+  } else if (Math.random() < .24) {
+    const q = pickSpot(56);
+    if (q && freeSpot(q.x, q.s.top - 38)) item(p, 'star', q.x, q.s.top - 38, z + 1);
+  }
 }
 
 function decorate(p, opt = {}) {
   const c = p.c, z = c.z + 3;
   if (c.type === 'ground' || !c.walk.length) return;
   sprinkle(p, c.walk, z, opt.noItems);
-  if (c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .1)
-    p.els.push(sprite('decor', pick(['trap2', 'trap3']), rand(c.x0 + 40, c.x1 - 40), c.surf, 'floor', '', z));
-  if (c.type !== 'mass' && c.type !== 'pillar' && Math.random() < .42)
-    p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3']), c.x + rand(20, (c.n || 1) * T - 20), c.bottom - 6, 'ceil', '', z));
-  if (Math.random() < .12) p.els.push(sprite('back', pick(['hole1', 'hole2']), rand(140, W - 140), c.surf - rand(100, 180), 'floor'));
-  if (Math.random() < .1) p.els.push(sprite('back', pick(['stalag1', 'stalag2']), rand(150, W - 150), c.surf - rand(40, 120), 'floor'));
+  if (c.type !== 'arch' && c.walk.some(w => w.x1 - w.x0 >= 200) && Math.random() < .08)
+    p.els.push(sprite('decor', pick(['trap2', 'trap3']), rand(c.x0 + 48, c.x1 - 48), c.surf, 'floor', '', z));
+  if (c.type !== 'mass' && c.type !== 'pillar' && c.type !== 'arch' && Math.random() < .35)
+    p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3']), c.x + rand(24, Math.max(25, (c.n || 1) * T - 24)), c.bottom - 6, 'ceil', '', z));
+  if (Math.random() < .1) p.els.push(sprite('back', pick(['hole1', 'hole2']), rand(160, W - 160), c.surf - rand(100, 170), 'floor'));
+  if (Math.random() < .08) p.els.push(sprite('back', pick(['stalag1', 'stalag2']), rand(170, W - 170), c.surf - rand(40, 110), 'floor'));
 }
 
 /* ---------- cave walls (left and right) with rock ledges ---------- */
@@ -405,8 +536,9 @@ const difficulty = () => Math.min(1, mainCount / 50);
 const clamp01 = v => Math.max(0, Math.min(1, v));
 /* type, weight when easy, weight when hard, min n, max n (hard levels favour small, precarious pieces) */
 const TYPES = [
-  ['mass', .44, .22, 2, 8], ['slab', .10, .10, 2, 4], ['thin', .07, .20, 1, 3], ['float', .06, .14, 2, 3],
-  ['bridge', .05, .08, 3, 4], ['pillar', .11, .12, 1, 1], ['table', .12, .12, 3, 5]
+  ['mass', .24, .14, 3, 7], ['slab', .10, .09, 2, 4], ['thin', .07, .16, 2, 3], ['float', .06, .12, 2, 3],
+  ['arch', .13, .11, 4, 6], ['tiered', .15, .13, 4, 6], ['steps', .12, .11, 4, 5],
+  ['pillar', .06, .07, 1, 1], ['table', .07, .07, 3, 5]
 ];
 /* short memory of what was just built, so the generator can avoid repeating itself and clumping */
 let hist = [], lastDirs = [], lastType = '', lastN = 0, lastPool = -99, lastDip = false;
@@ -456,8 +588,40 @@ function blocked(c, m = 36) {
   return platforms.some(q => q.c.bx1 + m > c.bx0 && q.c.bx0 - m < c.bx1 && q.c.by1 + m > c.by0 && q.c.by0 - m < c.by1);
 }
 function freeSpot(x, y) {
-  const b = { x: x - 12, y: y - 12, w: 24, h: 24 };
-  return !platforms.some(q => q.solids.some(s => s.x < b.x + b.w && s.x + s.w > b.x && s.y < b.y + b.h && s.y + s.h > b.y));
+  const b = { x: x - 14, y: y - 14, w: 28, h: 28 };
+  return !platforms.some(q =>
+    q.solids.some(s => s.x < b.x + b.w && s.x + s.w > b.x && s.y < b.y + b.h && s.y + s.h > b.y) ||
+    q.hz.some(h => h.x - 8 < b.x + b.w && h.x + h.w + 8 > b.x && h.y - 24 < b.y + b.h && h.y + h.h > b.y) ||
+    q.items.some(it => Math.abs(it.x + 12 - x) < 26 && Math.abs(it.y + 12 - y) < 26)
+  );
+}
+/* connect a seamless ladder from an upper platform down to a real walkable surface below */
+function tryConnectLadder(p, c) {
+  if (!c.walk.length || c.ladderSpec) return;
+  let best = null;
+  for (const seg of c.walk) {
+    if (seg.x1 - seg.x0 < 56) continue;
+    for (const q of platforms) {
+      if (q === p || q.wall || !q.c || !q.c.walk) continue;
+      for (const low of q.c.walk) {
+        const span = low.top - seg.top;
+        if (span < 72 || span > 260) continue;
+        const ox0 = Math.max(seg.x0 + 24, low.x0 + 24);
+        const ox1 = Math.min(seg.x1 - 24, low.x1 - 24);
+        if (ox1 < ox0) continue;
+        const cx = Math.round((ox0 + ox1) / 2);
+        // ensure ladder shaft doesn't cut through a solid rock block or lava hazard
+        const shaft = { x: cx - 16, y: seg.top + 8, w: 32, h: span - 14 };
+        const blockedShaft = platforms.some(pl =>
+          (pl !== p && pl.solids.some(s => s.x < shaft.x + shaft.w && s.x + s.w > shaft.x && s.y < shaft.y + shaft.h && s.y + s.h > shaft.y)) ||
+          pl.hz.some(h => h.x < shaft.x + shaft.w + 8 && h.x + h.w > shaft.x - 8 && h.y < low.top + 10 && h.y + h.h > seg.top - 10)
+        );
+        if (blockedShaft) continue;
+        if (!best || span < best.span) best = { cx, topY: seg.top, bottomY: low.top, span };
+      }
+    }
+  }
+  if (best) addLadder(p, best.cx, best.topY, best.bottomY, c.z + 3, Math.random() < .55);
 }
 /* a short arc of coins across the jump to the next platform */
 function coinArc(p, c, surf) {
@@ -504,14 +668,10 @@ function addMain() {
     const c = build(type, n, x, surf, opt);
     if (blocked(c)) continue;
     const p = commit(c);
+    // connect a real platform-to-platform ladder when overlapping a lower ledge
+    if (!isCp && !c.ladderSpec && Math.random() < .55) tryConnectLadder(p, c);
     decorate(p, { noItems: isCp });
     coinArc(p, c, surf);
-    // ladder parkour: attach a climbable ladder hanging from ~40% of main platforms
-    if (!isCp && c.walk.length && Math.random() < .42) {
-      const seg = pick(c.walk);
-      const lx = Math.random() < .5 ? seg.x0 + 26 : seg.x1 - 26;
-      if (lx > 90 && lx < W - 90) addLadder(p, lx, c.surf, rint(2, 4), c.z + 3);
-    }
     if (isCp) {
       const s = c.walk[0], cx = (s.x0 + s.x1) / 2;
       const g = sprite('decor', 'gnome', cx, c.surf, 'floor', 'gnome', c.z + 4);
@@ -519,8 +679,11 @@ function addMain() {
       const hbx = hbox(cx - 16, c.surf - 60, 32, 60, 'cp'); p.els.push(hbx);
     }
     const mid = (gen.x0 + gen.x1) / 2;
-    gen = { x0: c.x0, x1: c.x1, surf };
-    remember((c.x0 + c.x1) / 2, mid);
+    const nextX0 = c.topX0 !== undefined ? c.topX0 : c.x0;
+    const nextX1 = c.topX1 !== undefined ? c.topX1 : c.x1;
+    const nextSurf = c.topSurf !== undefined ? c.topSurf : surf;
+    gen = { x0: nextX0, x1: nextX1, surf: nextSurf };
+    remember((nextX0 + nextX1) / 2, mid);
     lastType = type; lastN = n; lastDip = rise < 0; if (pool) lastPool = mainCount;
     // optional extra platform off to the side (a side route or a decoy); rarer as the game gets harder
     if (!isCp && Math.random() < .18 - .06 * d0) {
