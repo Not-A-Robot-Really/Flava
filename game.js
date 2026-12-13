@@ -376,24 +376,24 @@ function commit(c) {
 /* seamless climbable ladder connecting topY down to bottomY, clipped flush on bottomY */
 function addLadder(p, cx, topY, bottomY, z, withCoins = false) {
   const span = bottomY - topY;
-  if (span < 56) return null;
-  const topPad = 24, totalH = Math.round(span + topPad);
-  const segs = Math.max(2, Math.ceil(totalH / T));
+  if (span < 52) return null;
+  const LW = 44, topPad = 16, totalH = Math.round(span + topPad);
+  const segs = Math.max(2, Math.ceil(totalH / LW));
   const wrap = document.createElement('div');
-  wrap.style.cssText = `position:absolute;left:${Math.round(cx - 32)}px;top:${Math.round(topY - topPad)}px;width:${T}px;height:${totalH}px;overflow:hidden;pointer-events:none;z-index:${z}`;
+  wrap.style.cssText = `position:absolute;left:${Math.round(cx - LW / 2)}px;top:${Math.round(topY - topPad)}px;width:${LW}px;height:${totalH}px;overflow:hidden;pointer-events:none;z-index:${z}`;
   for (let i = 0; i < segs; i++) {
     const img = i === 0 ? 'stair1.png' : i === segs - 1 ? 'stair3.png' : 'stair2.png';
     const d = document.createElement('div');
     d.className = 'spr';
-    d.style.cssText = `left:0;top:${i * T}px;width:${T}px;height:${T}px;background-image:url(${D + img});background-size:${T}px ${T}px`;
+    d.style.cssText = `left:0;top:${i * LW}px;width:${LW}px;height:${LW}px;background-image:url(${D + img});background-size:${LW}px ${LW}px`;
     wrap.appendChild(d);
   }
   layers.decor.appendChild(wrap); p.els.push(wrap);
-  const lb = { x: Math.round(cx - 18), y: Math.round(topY - 12), w: 36, h: Math.round(span + 14) };
+  const lb = { x: Math.round(cx - 14), y: Math.round(topY - 10), w: 28, h: Math.round(span + 12) };
   p.ladders.push(lb);
   p.els.push(hbox(lb.x, lb.y, lb.w, lb.h, 'lad'));
   p.c.by1 = Math.max(p.c.by1, lb.y + lb.h);
-  if (withCoins && span >= 96) {
+  if (withCoins && span >= 92) {
     const count = Math.min(3, Math.floor(span / 46));
     for (let k = 1; k <= count; k++) {
       const cy = topY + (span * k) / (count + 1);
@@ -649,24 +649,26 @@ function addMain() {
     const w = n * T;
     // vertical step: skewed towards small steps early and big climbs late; later attempts ease off
     const dip = dipWanted && attempt < 8;
-    const hiRise = 132 + 24 * d;
-    const rise = dip ? -rand(15, 40)
-               : 92 + (hiRise - 92) * Math.pow(Math.random(), 1.3 - d) - Math.min(attempt, 8) * 4;
+    const hiRise = 122 + 14 * d;
+    const rise = dip ? -rand(15, 36)
+               : 84 + (hiRise - 84) * Math.pow(Math.random(), 1.25 - d * 0.7) - Math.min(attempt, 8) * 3;
     const surf = Math.round(gen.surf - rise);
-    // horizontal reach shrinks as the climb gets steeper, so every jump stays possible but harder jumps are tighter
-    const G = Math.min(110 + 55 * d, 70 + (150 - Math.max(rise, 0)) * 1.6);
+    // horizontal reach tightly coupled to rise so every jump is comfortably reachable
+    const G = Math.min(132, 165 - Math.max(rise, 0) * 0.55);
     const [lw, rw] = wallExtent(surf - 130, surf + 290);
-    const lo = Math.max(lw + 6, gen.x0 - G - w), hi = Math.min(W - rw - w - 6, gen.x1 + G);
+    const lo = Math.max(lw + 8, gen.x0 - G - w), hi = Math.min(W - rw - w - 8, gen.x1 + G);
     if (hi < lo) continue;
     const x = pickX(lo, hi, w, d);
     let opt = {};
     if (type === 'mass') {
       if (isCp) opt = { rows: 1 };
-      else if (pool) opt = { rows: rint(0, 2), inlay: n >= 7 && Math.random() < .5 ? 'triple' : 'pair', belly: Math.random() < .3 + .2 * d };
+      else if (pool) opt = { rows: rint(0, 1), inlay: n >= 7 && Math.random() < .5 ? 'triple' : 'pair', belly: Math.random() < .2 + .15 * d };
       else { opt = massOpts(n, d); if (attempt >= 5) opt.rows = Math.min(opt.rows, 1); }
     }
     const c = build(type, n, x, surf, opt);
     if (blocked(c)) continue;
+    // prevent solid-ceiling softlocks directly over the previous ledge
+    if (c.solids.length && c.x0 <= gen.x0 + 48 && c.x1 >= gen.x1 - 48) continue;
     const p = commit(c);
     // connect a real platform-to-platform ladder when overlapping a lower ledge
     if (!isCp && !c.ladderSpec && Math.random() < .55) tryConnectLadder(p, c);
@@ -702,6 +704,18 @@ function addMain() {
     }
     return;
   }
+  // guaranteed reachable fallback one-way ledge so generation never stalls or leaves an unjumpable gap
+  const fbN = 3, fbW = fbN * T, fbSurf = Math.round(gen.surf - 102);
+  const [lw, rw] = wallExtent(fbSurf - 120, fbSurf + 220);
+  const midX = (gen.x0 + gen.x1) / 2;
+  const fbX = Math.round(Math.max(lw + 12, Math.min(W - rw - fbW - 12, midX - fbW / 2 + (midX > W / 2 ? -90 : 90))));
+  const c = build('thin', fbN, fbX, fbSurf, {});
+  const p = commit(c);
+  tryConnectLadder(p, c);
+  decorate(p, { noItems: isCp });
+  gen = { x0: c.x0, x1: c.x1, surf: fbSurf };
+  remember((c.x0 + c.x1) / 2, midX);
+  lastType = 'thin'; lastN = fbN; lastDip = false;
 }
 
 function buildLevel() {
@@ -807,6 +821,7 @@ function drawPlayer(dt) {
 function newGame() {
   buildLevel(); bestM = 0; playTime = 0; coins = 0; stars = 0; camY = -380;
   dashT = 0; dashCd = 0; crouching = false; climbing = false; runDustT = 0; P.h = STAND_H; P.oy = STAND_OY;
+  tremorT = 0; tremorCd = 7; debrisT = 0; shakeX = 0; shakeY = 0; clearDebris();
   playerEl.classList.remove('dash', 'crouch');
   P.x = 480 - P.ox - P.w / 2; P.y = -P.h - P.oy; P.vx = P.vy = 0; P.on = true;
   lavaY = 450; state = 'play'; $('msg').style.display = 'none';
@@ -915,6 +930,83 @@ function updateFx(dt) {
       if (f >= BIG.length) { d.el.remove(); drops.splice(i, 1); continue; }
       d.el.style.backgroundImage = `url(${D}${BIG[f]})`;
       d.el.style.left = (d.x - 64) + 'px'; d.el.style.top = (lavaY - 112) + 'px';
+    }
+  }
+}
+
+/* ---------- avalanche shake + falling debris particles (assets from the zip) ---------- */
+const AV_ASSETS = [
+  encodeURI('1 Pink_Monster/Rock1.png'),
+  encodeURI('1 Pink_Monster/Rock2.png'),
+  D + 'stalactite1.png'
+];
+const AV_DUST_URL = encodeURI('1 Pink_Monster/Walk_Run_Push_Dust_6.png');
+const debris = [];
+let tremorT = 0, tremorCd = 7, debrisT = 0, shakeX = 0, shakeY = 0;
+
+function clearDebris() {
+  for (const d of debris) d.el.remove();
+  debris.length = 0;
+}
+function spawnDebris() {
+  const x = rand(70, W - 70), sz = rint(18, 30);
+  const el = document.createElement('div');
+  el.className = 'spr';
+  el.style.width = sz + 'px'; el.style.height = sz + 'px';
+  el.style.backgroundImage = `url("${pick(AV_ASSETS)}")`;
+  el.style.backgroundSize = 'contain';
+  layers.fx.appendChild(el);
+  debris.push({ x, y: camY - 36, vx: rand(-45, 45), vy: rand(120, 260), rot: rand(0, 360), vr: rand(-260, 260), el });
+}
+function spawnCeilingDust() {
+  const el = document.createElement('div');
+  el.className = 'av-dust';
+  el.style.backgroundImage = `url("${AV_DUST_URL}")`;
+  el.style.left = rand(60, W - 120) + 'px';
+  el.style.top = (camY - 10) + 'px';
+  layers.fx.appendChild(el);
+  setTimeout(() => el.remove(), 580);
+}
+function updateAvalanche(dt) {
+  const intensity = state === 'play' ? clamp01((lavaSpeed() - 28) / 130) : 0;
+  if (state === 'play' && intensity > 0.06) {
+    if (tremorT > 0) {
+      tremorT = Math.max(0, tremorT - dt);
+    } else {
+      tremorCd -= dt;
+      if (tremorCd <= 0) {
+        tremorT = rand(0.75, 1.35);
+        tremorCd = Math.max(3.5, 10 - intensity * 5.5) + rand(0, 2.5);
+        for (let i = 0; i < 3 + Math.round(intensity * 3); i++) spawnCeilingDust();
+      }
+    }
+    const amp = intensity * 4.2 + (tremorT > 0 ? 3.2 + intensity * 4.5 : 0);
+    shakeX = rand(-amp, amp);
+    shakeY = rand(-amp, amp);
+
+    debrisT -= dt;
+    const interval = tremorT > 0 ? Math.max(0.05, 0.16 - intensity * 0.09) : Math.max(0.12, 0.65 - intensity * 0.48);
+    if (debrisT <= 0 && debris.length < 28) {
+      spawnDebris();
+      if (tremorT > 0 && Math.random() < 0.45) spawnCeilingDust();
+      debrisT = interval;
+    }
+  } else {
+    shakeX = 0; shakeY = 0; tremorT = 0;
+  }
+
+  for (let i = debris.length - 1; i >= 0; i--) {
+    const d = debris[i];
+    d.vy += 880 * dt;
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    d.rot += d.vr * dt;
+    d.el.style.left = d.x + 'px';
+    d.el.style.top = d.y + 'px';
+    d.el.style.transform = `rotate(${d.rot.toFixed(0)}deg)`;
+    if (d.y > Math.min(lavaY + 30, camY + VH + 90)) {
+      d.el.remove();
+      debris.splice(i, 1);
     }
   }
 }
@@ -1131,6 +1223,7 @@ function frame(now) {
   }
 
   updateFx(dt);
+  updateAvalanche(dt);
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
 
   drawPlayer(dt);
@@ -1139,7 +1232,8 @@ function frame(now) {
   lavaEl.style.top = (lavaY - 17) + 'px';
   const target = Math.min(-VH * 0.3, P.y - VH * 0.55);
   camY += (target - camY) * Math.min(1, dt * 6);
-  world.style.transform = `translateY(${-camY}px)`;
+  world.style.transform = `translate(${shakeX.toFixed(1)}px,${(-camY + shakeY).toFixed(1)}px)`;
+  $('bg').style.transform = `translate(${(shakeX * 0.45).toFixed(1)}px,${(shakeY * 0.45).toFixed(1)}px)`;
   updateBg(camY);
   requestAnimationFrame(frame);
 }

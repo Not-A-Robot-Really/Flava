@@ -28,6 +28,9 @@ img,div{image-rendering:pixelated}
 .dj-dust{position:absolute;width:56px;height:56px;background-size:280px 56px;background-repeat:no-repeat;
   pointer-events:none;animation:djDust .28s steps(5) forwards}
 @keyframes djDust{from{background-position-x:0;opacity:.9}to{background-position-x:-280px;opacity:0}}
+.av-dust{position:absolute;width:64px;height:64px;background-size:384px 64px;background-repeat:no-repeat;
+  pointer-events:none;animation:avDust .55s steps(6) forwards}
+@keyframes avDust{from{background-position-x:0;opacity:.7;transform:translateY(0)}to{background-position-x:-384px;opacity:0;transform:translateY(42px)}}
 
 /* checkpoint gnome: grey until touched */
 .gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
