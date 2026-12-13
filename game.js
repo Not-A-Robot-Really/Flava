@@ -109,17 +109,24 @@ const LEFT_EDGE = [4, 4, 4, 11, 13, 15, 17], RIGHT_EDGE = [6, 6, 6, 10, 12, 14];
 const WALL_VAR = [10, 11, 12, 13, 16, 17, 18, 19, 20, 21, 22];
 const POCKET2 = [['L5', 'L7'], ['L8', 'L10']];
 
-function lavaBowl2(c, col, row, withRock = true) {            // 2-tile lava pocket
-  const [a, b] = pick(POCKET2);
-  put(c, a, col, row); put(c, b, col + 1, row);
+const POCKET3 = [['L5', 'L6', 'L7'], ['L8', 'L9', 'L10']];
+function lavaBowl(c, col, row, m = 2, withRock = true) {        // lava pool, 2 or 3 tiles wide
+  const tiles = m === 3 ? pick(POCKET3) : pick(POCKET2);
+  tiles.forEach((id, k) => put(c, id, col + k, row));
   const tx = c.x + col * T, ty = c.y0 + row * T;
-  c.hz.push({ x: tx + 16, y: ty + 21, w: 2 * T - 32, h: 18 });
-  if (withRock) c.solids.push({ x: tx + 12, y: ty + 46, w: 2 * T - 24, h: 18 });
+  c.hz.push({ x: tx + 16, y: ty + 21, w: m * T - 32, h: 18 });
+  if (withRock) c.solids.push({ x: tx + 12, y: ty + 46, w: m * T - 24, h: 18 });
 }
 
 function buildGround(c, n) {
+  const P0 = 11, PM = 2;                                      // big lava pool in the floor, right side
   const cap = [];
-  for (let i = 0; i < n; i++) { put(c, 2, i, 0); cap.push({ col: i, id: 2 }); }
+  for (let i = 0; i < n; i++) {
+    if (i >= P0 && i < P0 + PM) continue;
+    const id = i === P0 - 1 ? 3 : i === P0 + PM ? 1 : 2;
+    put(c, id, i, 0); cap.push({ col: i, id });
+  }
+  lavaBowl(c, P0, 0, PM, true);
   for (let r = 1; r <= 4; r++) for (let i = 0; i < n; i++) put(c, pick([5, 5, 5, 10, 11, 12, 13]), i, r);
   capRuns(c, cap, true, c.y0 + 5 * T);
   c.bottom = c.y0 + 5 * T;
@@ -128,7 +135,8 @@ function buildGround(c, n) {
 function buildMass(c, n, o) {
   const rows = o.rows;
   let m = 0, s = -1;
-  if (o.inlay === 'pair') { m = 2; s = rint(2, n - 4); }
+  if (o.inlay === 'triple') { m = 3; s = rint(2, n - 5); }
+  else if (o.inlay === 'pair') { m = 2; s = rint(2, n - 4); }
   else if (o.inlay === 'pit') { m = 1; s = rint(2, n - 3); }
   const segs = m ? [[0, s - 1], [s + m, n - 1]] : [[0, n - 1]];
   const capItems = [];
@@ -136,7 +144,7 @@ function buildMass(c, n, o) {
     const id = i === a ? 1 : i === b ? 3 : 2;
     put(c, id, i, 0); capItems.push({ col: i, id });
   }
-  if (m === 2) lavaBowl2(c, s, 0);
+  if (m >= 2) lavaBowl(c, s, 0, m, true);
   if (m === 1) {
     put(c, pick(['L11', 'L12']), s, 0);
     const tx = c.x + s * T, ty = c.y0;
@@ -160,15 +168,16 @@ function buildMass(c, n, o) {
   // hanging row (stalactites) and optional lava pocket hanging underneath
   const hr = rows + 1, hang = [], rowTop = c.y0 + hr * T;
   let bs = -1;
-  if (o.belly && b - a + 1 >= 2) bs = rint(a, b - 1);
+  const bm = (b - a + 1 >= 3 && Math.random() < .4) ? 3 : 2;
+  if (o.belly && b - a + 1 >= 2) bs = rint(a, b - bm + 1);
   for (let i = a; i <= b; i++) {
-    if (bs >= 0 && (i === bs || i === bs + 1)) continue;
+    if (bs >= 0 && i >= bs && i < bs + bm) continue;
     if (Math.random() < .15 && i !== a && i !== b) continue;
     const id = a === b ? 8 : i === a ? pick([9, 23]) : i === b ? pick([7, 24]) : 8;
     put(c, id, i, hr); hang.push({ col: i, id });
   }
   bodyRuns(c, hang, rowTop, 30);
-  if (bs >= 0) lavaBowl2(c, bs, hr, false);
+  if (bs >= 0) lavaBowl(c, bs, hr, bm, false);
   c.bottom = rowTop + 50;
   if (rows >= 1 && Math.random() < .75) {                  // darker rock mass behind the structure for depth
     for (let r = 1; r <= rows + 2; r++) for (let i = -1; i <= n; i++) {
@@ -241,6 +250,10 @@ function build(type, n, x, surf, opt = {}) {
   else if (type === 'pillar') buildPillar(c);
   else if (type === 'table') buildTable(c, n);
   c.x0 = Math.min(...c.walk.map(w => w.x0)); c.x1 = Math.max(...c.walk.map(w => w.x1));
+  // overlap checks use the real collision shapes, not the dangling stalactite tips
+  let yb = c.surf + 10;
+  for (const r of [...c.solids, ...c.hz, ...c.ow]) yb = Math.max(yb, r.y + r.h);
+  c.by1 = yb;
   return c;
 }
 
@@ -363,10 +376,10 @@ function buildWallRow(r) {
 }
 
 /* ---------- endless generation ---------- */
-const GAP = 88;
+const difficulty = () => Math.min(1, mainCount / 50);
 const TYPES = [                               // type, weight, min n, max n
-  ['mass', .44, 2, 7], ['slab', .10, 2, 5], ['thin', .07, 1, 4], ['float', .06, 2, 3],
-  ['bridge', .05, 3, 5], ['pillar', .11, 1, 1], ['table', .12, 3, 6]
+  ['mass', .44, 2, 8], ['slab', .10, 2, 4], ['thin', .07, 1, 3], ['float', .06, 2, 3],
+  ['bridge', .05, 3, 4], ['pillar', .11, 1, 1], ['table', .12, 3, 5]
 ];
 function chooseType() {
   let r = Math.random() * TYPES.reduce((s, t) => s + t[1], 0);
@@ -375,9 +388,10 @@ function chooseType() {
 }
 function massOpts(n) {
   const r = Math.random(), rows = r < .1 ? 0 : r < .35 ? 1 : r < .65 ? 2 : r < .88 ? 3 : 4;
-  const o = { rows, belly: Math.random() < .22 };
-  if (n >= 6 && Math.random() < .4) o.inlay = 'pair';
-  else if (n >= 5 && Math.random() < .3) o.inlay = 'pit';
+  const o = { rows, belly: Math.random() < .35 };
+  if (n >= 7 && Math.random() < .6) o.inlay = Math.random() < .5 ? 'triple' : 'pair';
+  else if (n >= 6 && Math.random() < .55) o.inlay = 'pair';
+  else if (n >= 5 && Math.random() < .4) o.inlay = 'pit';
   return o;
 }
 function blocked(c) {
@@ -404,15 +418,22 @@ function addMain() {
   mainCount++;
   const isCp = mainCount % 10 === 0;
   for (let attempt = 0; attempt < 16; attempt++) {
-    let [type, n] = isCp ? ['mass', 5] : chooseType();
-    if (attempt > 9) { type = 'thin'; n = rint(2, 4); }
-    const surf = Math.round(gen.surf - rand(70, 104)), w = n * T;
+    const pool = !isCp && mainCount % 6 === 3 && attempt < 12;          // every few platforms: a wide rock with a big lava pool
+    let [type, n] = isCp ? ['mass', 5] : pool ? ['mass', rint(6, 8)] : chooseType();
+    if (attempt > 12) { type = 'thin'; n = rint(2, 4); }
+    const d = difficulty(), GAP = 105 + 30 * d;
+    const surf = Math.round(gen.surf - rand(78, 112 + 8 * d)), w = n * T;
     const [lw, rw] = wallExtent(surf - 130, surf + 290);
     const lo = Math.max(lw + 6, gen.x0 - GAP - w), hi = Math.min(W - rw - w - 6, gen.x1 + GAP);
     if (hi < lo) continue;
     const r = Math.random();
     const x = Math.round(Math.max(lo, Math.min(hi, r < .5 ? rand(lo, hi) : r < .75 ? lo + rand(0, 50) : hi - rand(0, 50))));
-    const opt = type === 'mass' ? (isCp ? { rows: 1 } : massOpts(n)) : {};
+    let opt = {};
+    if (type === 'mass') {
+      if (isCp) opt = { rows: 1 };
+      else if (pool) opt = { rows: rint(0, 2), inlay: n >= 7 && Math.random() < .5 ? 'triple' : 'pair', belly: Math.random() < .3 };
+      else { opt = massOpts(n); if (attempt >= 5) opt.rows = Math.min(opt.rows, 1); }
+    }
     const c = build(type, n, x, surf, opt);
     if (blocked(c)) continue;
     const p = commit(c);
@@ -448,7 +469,7 @@ function buildLevel() {
   const g = commit(c);
   resetWalls(); genWalls(-1900);
   g.els.push(sprite('decor', 'door', 120, 0, 'floor', '', c.z + 3));
-  g.els.push(sprite('decor', 'stal5', 820, 0, 'floor', '', c.z + 3));
+  g.els.push(sprite('decor', 'stal5', 905, 0, 'floor', '', c.z + 3));
   g.els.push(sprite('decor', 'stal4', 60, 0, 'floor', '', c.z + 3));
   g.els.push(sprite('decor', 'torch2', 300, 0, 'floor', 'torch2', c.z + 3));
   g.els.push(sprite('decor', 'torch2', 640, 0, 'floor', 'torch2', c.z + 3));
@@ -459,7 +480,7 @@ function buildLevel() {
 /* ---------- player ---------- */
 const P = { x: 0, y: 0, vx: 0, vy: 0, w: 28, h: 58, ox: 18, oy: 2, on: false, face: 1 };
 const SPEED = 270, JUMP = 740, GRAV = 2000;
-let lavaY = 450, playTime = 0, state = 'play', coyote = 0;
+let lavaY = 450, playTime = 0, state = 'play', coyote = 0, jumpsLeft = 2, prevJ = false;
 let cp = { cx: 480, surf: 0, drop: 450 };
 let cpCount = 0, bestM = 0, camY = -380, coins = 0, stars = 0;
 const lavaSpeed = () => Math.min(260, 22 + playTime * 0.35 + playTime * playTime * 0.0035);   // keeps getting faster
@@ -626,13 +647,21 @@ function frame(now) {
     let speed = lavaSpeed();
     if (P.y - lavaY < -650) speed *= 1.4;                    // lava hurries if you are far ahead
     lavaY -= speed * dt;
+    const rate = Math.min(1.6, 1 + (lavaSpeed() - 22) / 400);                 // music speeds up as the lava does
+    if (Math.abs(music.playbackRate - rate) > .005) music.playbackRate = rate;
 
     const L = keys.ArrowLeft || keys.KeyA, R = keys.ArrowRight || keys.KeyD,
           J = keys.Space || keys.ArrowUp || keys.KeyW;
     P.vx = (R ? SPEED : 0) - (L ? SPEED : 0);
     if (P.vx) P.face = P.vx > 0 ? 1 : -1;
-    if (P.on) coyote = .08; else coyote -= dt;
-    if (J && coyote > 0) { P.vy = -JUMP; P.on = false; coyote = 0; }
+    const jumpPressed = !!J && !prevJ; prevJ = !!J;
+    if (P.on) { coyote = .08; jumpsLeft = 2; }
+    else { coyote -= dt; if (coyote <= 0 && jumpsLeft === 2) jumpsLeft = 1; }   // walking off a ledge uses up the ground jump
+    if (J && coyote > 0 && jumpsLeft === 2) { P.vy = -JUMP; P.on = false; coyote = 0; jumpsLeft = 1; }
+    else if (jumpPressed && jumpsLeft > 0 && coyote <= 0) {                     // double jump (press jump again in the air)
+      P.vy = -JUMP * 0.92; jumpsLeft--;
+      playerEl.classList.remove('dj'); void playerEl.offsetWidth; playerEl.classList.add('dj');
+    }
 
     // gather nearby structures
     const near = platforms.filter(p => p.c.by1 > P.y - 500 && p.c.by0 < P.y + 500);
