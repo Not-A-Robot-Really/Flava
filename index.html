@@ -25,15 +25,15 @@
       <span>Score: <b id="score">0</b></span>
       <span><i class="ico coin"></i> <b id="coins">0</b></span>
       <span><i class="ico star"></i> <b id="stars">0</b></span>
-      <span>Checkpoints: <b id="cps">0</b></span>
     </div>
     <button id="mute">Music: On</button>
     <div id="toast"></div>
 
     <div id="msg">
-      <h1>You got burned!</h1>
+      <h1>Game Over!</h1>
       <p id="sub"></p>
-      <button id="again">Respawn at checkpoint</button>
+      <p id="sub2"></p>
+      <button id="again">Play Again</button>
       <button id="tomenu" class="alt">Menu</button>
     </div>
 
@@ -67,6 +67,7 @@
             <svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 2.5v19" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 4.5c4.5-2.4 7.5 2.4 13 0v9.5c-5.5 2.4-8.500-2.4-13 0z" fill="#fff"/></svg>
             Play
           </div>
+          <div class="btn gold" id="btnShop"><i class="ico coin"></i> Shop</div>
           <div class="btn blue" id="btnHow">How to play</div>
         </div>
         <div id="how" class="say hidden">
@@ -74,8 +75,8 @@
           <kbd>&larr;</kbd> <kbd>&rarr;</kbd> or <kbd>A</kbd> <kbd>D</kbd> to move &middot; <kbd>&darr;</kbd> or <kbd>S</kbd> to crouch<br>
           <kbd>Space</kbd> or <kbd>&uarr;</kbd> to jump (press again to double-jump)<br>
           <kbd>Shift</kbd> or <kbd>X</kbd> to dash<br>
-          Grab coins and stars. Touch a gnome to save your spot.<br>
-          Climb up fast. Don&rsquo;t touch the lava!
+          Stars boost your final score. Spend coins in the Shop to unlock heroes!<br>
+          Follow the gnome statues upward &mdash; one touch of lava and it&rsquo;s Game Over!
         </div>
       </div>
 
@@ -88,6 +89,15 @@
             <svg viewBox="0 0 24 24" width="34" height="34"><path d="M5 2.5v19" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M5.5 4.5c4.5-2.4 7.5 2.4 13 0v9.5c-5.5 2.4-8.500-2.4-13 0z" fill="#fff"/></svg>
             Go!
           </div>
+        </div>
+      </div>
+
+      <div id="shop-screen" class="hidden">
+        <div class="say top">Hero Shop &nbsp;&middot;&nbsp; <i class="ico coin"></i> <span id="shopCoins">0</span></div>
+        <div id="shopCards"></div>
+        <div id="shopMsg"></div>
+        <div class="row">
+          <div class="btn gray" id="btnShopBack">Back</div>
         </div>
       </div>
       <div class="menu-lava"></div>

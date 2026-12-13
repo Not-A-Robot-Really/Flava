@@ -29,10 +29,15 @@ const SP = {
   stac1: [D + 'stalactite1.png', 32, 32, 26, 6],  stac2: [D + 'stalactite2.png', 64, 64, 56, 8],
   stac3: [D + 'stalactite3.png', 128, 128, 99, 28], stac4: [D + 'stalactite4.png', 128, 128, 107, 21],
   stac5: [D + 'stalactite5.png', 128, 128, 118, 9],
-  hole2: [D + 'hole2.png', 64, 64, 53, 10],       door:  [D + 'door.png', 128, 128, 106, 21],
+  hole1: [D + 'hole1.png', 64, 64, 53, 10],       hole2: [D + 'hole2.png', 64, 64, 53, 10],
+  door:  [D + 'door.png', 128, 128, 106, 21],     chest: [D + 'chest.png', 64, 64, 58, 6],
   trap2: [D + 'trap2.png', 128, 128, 96, 32],     trap3: [D + 'trap3.png', 128, 128, 98, 35],
   torch1: [D + 'torch1_1.png', 64, 64, 50, 13],   torch2: [D + 'torch2_1.png', 64, 64, 60, 9],
-  gnome: [D + 'marker_statue3.png', 64, 64, 62, 2]
+  torch3: [D + 'torch3_1.png', 64, 64, 60, 9],    gnome: [D + 'marker_statue3.png', 64, 64, 62, 2],
+  statue1: [D + 'marker_statue1.png', 64, 64, 60, 4], statue2: [D + 'marker_statue2.png', 64, 64, 60, 4],
+  statue4: [D + 'marker_statue4.png', 64, 64, 60, 4],
+  stalag1: [D + 'stalagnate1.png', 64, 128, 122, 6], stalag2: [D + 'stalagnate2.png', 64, 128, 122, 6],
+  stair1: [D + 'stair1.png', 64, 64, 60, 4],      stair2: [D + 'stair2.png', 64, 64, 60, 4]
 };
 
 
@@ -295,14 +300,15 @@ function sprinkle(p, segs, z, noItems) {
   if (!segs.length) return;
   const seg = () => { const s = pick(segs); return { s, x: rand(s.x0 + 18, Math.max(s.x0 + 19, s.x1 - 18)) }; };
   const add = (key, cls = '') => { const q = seg(); p.els.push(sprite('decor', key, q.x, q.s.top, 'floor', cls, z)); };
-  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .28) { const k = pick(['torch1', 'torch2']); add(k, k); }
-  if (Math.random() < .28) add(pick(MUSH));
-  if (Math.random() < .18) add(pick(['stal1', 'stal2', 'stal3']));
+  if (segs.some(w => w.x1 - w.x0 >= 110) && Math.random() < .3) { const k = pick(['torch1', 'torch2', 'torch3']); add(k, k); }
+  if (Math.random() < .26) add(pick(MUSH));
+  if (Math.random() < .16) add(pick(['stal1', 'stal2', 'stal3']));
+  if (segs.some(w => w.x1 - w.x0 >= 150) && Math.random() < .16) add(pick(['chest', 'statue1', 'statue2', 'statue4', 'stair1', 'stair2']));
   if (noItems) return;
   if (Math.random() < .42) {
     const q = seg(), n = rint(1, 3), x0 = q.x - (n - 1) * 17;
     for (let i = 0; i < n; i++) item(p, 'coin', Math.max(q.s.x0 + 10, Math.min(q.s.x1 - 10, x0 + i * 34)), q.s.top - 28, z + 1);
-  } else if (Math.random() < .2) { const q = seg(); item(p, 'star', q.x, q.s.top - 40, z + 1); }
+  } else if (Math.random() < .22) { const q = seg(); item(p, 'star', q.x, q.s.top - 40, z + 1); }
 }
 
 function decorate(p, opt = {}) {
@@ -313,7 +319,8 @@ function decorate(p, opt = {}) {
     p.els.push(sprite('decor', pick(['trap2', 'trap3']), rand(c.x0 + 40, c.x1 - 40), c.surf, 'floor', '', z));
   if (c.type !== 'mass' && c.type !== 'pillar' && Math.random() < .42)
     p.els.push(sprite('decor', pick(['stac1', 'stac2', 'stac2', 'stac3']), c.x + rand(20, (c.n || 1) * T - 20), c.bottom - 6, 'ceil', '', z));
-  if (Math.random() < .08) p.els.push(sprite('back', 'hole2', rand(140, W - 140), c.surf - rand(100, 180), 'floor'));
+  if (Math.random() < .12) p.els.push(sprite('back', pick(['hole1', 'hole2']), rand(140, W - 140), c.surf - rand(100, 180), 'floor'));
+  if (Math.random() < .1) p.els.push(sprite('back', pick(['stalag1', 'stalag2']), rand(150, W - 150), c.surf - rand(40, 120), 'floor'));
 }
 
 /* ---------- cave walls (left and right) with rock ledges ---------- */
@@ -531,26 +538,39 @@ const P = { x: 0, y: 0, vx: 0, vy: 0, w: 28, h: STAND_H, ox: 18, oy: STAND_OY, o
 const SPEED = 270, CROUCH_SPEED = 120, JUMP = 740, GRAV = 2000;
 const DASH_SPEED = 720, DASH_TIME = 0.16, DASH_CD = 0.75;
 let lavaY = 450, playTime = 0, state = 'play', coyote = 0, jumpsLeft = 2, prevJ = false;
-let dashT = 0, dashCd = 0, dashDir = 1, prevDash = false, crouching = false;
-let cp = { cx: 480, surf: 0, drop: 450 };
-let cpCount = 0, bestM = 0, camY = -380, coins = 0, stars = 0;
+let dashT = 0, dashCd = 0, dashDir = 1, prevDash = false, crouching = false, runDustT = 0;
+let bestM = 0, camY = -380, coins = 0, stars = 0;
+let coinBank = 0, unlocked = new Set([0]);
+try { coinBank = Math.max(0, parseInt(localStorage.getItem('lavaCoins'), 10) || 0); } catch (e) {}
+try {
+  const raw = JSON.parse(localStorage.getItem('lavaUnlocked') || '[0]');
+  if (Array.isArray(raw)) unlocked = new Set([0, ...raw.filter(n => Number.isInteger(n))]);
+} catch (e) {}
+function saveProgress() {
+  try {
+    localStorage.setItem('lavaCoins', String(coinBank));
+    localStorage.setItem('lavaUnlocked', JSON.stringify([...unlocked]));
+  } catch (e) {}
+}
 const lavaSpeed = () => Math.min(260, 22 + playTime * 0.35 + playTime * playTime * 0.0035);   // keeps getting faster
-const score = () => bestM + coins * 10 + stars * 50;
+const starBonus = () => stars * 50;
+const score = () => bestM + starBonus();
 const playerHb = hbox(0, 0, P.w, P.h, 'player');
 
 /* ---------- heroes (sprite sheets are 32x32 frames, drawn at 2x) ---------- */
 /* to rename a hero or change the order, edit this list */
 const HEROES = [
-  { name: 'James',  dir: '1 Pink_Monster',  file: 'Pink_Monster' },
-  { name: 'George', dir: '2 Owlet_Monster', file: 'Owlet_Monster' },
-  { name: 'Hanna',  dir: '3 Dude_Monster',  file: 'Dude_Monster' }
+  { name: 'James',  dir: '1 Pink_Monster',  file: 'Pink_Monster',  cost: 0 },
+  { name: 'George', dir: '2 Owlet_Monster', file: 'Owlet_Monster', cost: 100 },
+  { name: 'Hanna',  dir: '3 Dude_Monster',  file: 'Dude_Monster',  cost: 250 }
 ];
 const ANIM = { idle: ['Idle', 4, 6], run: ['Run', 6, 12], dash: ['Run', 6, 28], jump: ['Jump', 8, 0], death: ['Death', 8, 9] };   // file part, frames, fps
 const sheetUrl = (h, a) => encodeURI(`${h.dir}/${h.file}_${ANIM[a][0]}_${ANIM[a][1]}.png`);
 const dustUrl = h => encodeURI(`${h.dir}/Walk_Run_Push_Dust_6.png`);
+const djDustUrl = h => encodeURI(`${h.dir}/Double_Jump_Dust_5.png`);
 let heroIdx = 0;
-try { const v = parseInt(localStorage.getItem('lavaHero'), 10); if (v >= 0 && v < HEROES.length) heroIdx = v; } catch (e) {}
-HEROES.forEach(h => { Object.keys(ANIM).forEach(a => { new Image().src = sheetUrl(h, a); }); new Image().src = dustUrl(h); });
+try { const v = parseInt(localStorage.getItem('lavaHero'), 10); if (v >= 0 && v < HEROES.length && unlocked.has(v)) heroIdx = v; } catch (e) {}
+HEROES.forEach(h => { Object.keys(ANIM).forEach(a => { new Image().src = sheetUrl(h, a); }); new Image().src = dustUrl(h); new Image().src = djDustUrl(h); });
 let animName = '', animT = 0;
 function spawnDashDust(x, y, dir) {
   const d = document.createElement('div');
@@ -559,6 +579,25 @@ function spawnDashDust(x, y, dir) {
   d.style.left = (x - dir * 14) + 'px';
   d.style.top = (y + 2) + 'px';
   d.style.transform = `scaleX(${dir})`;
+  layers.fx.appendChild(d);
+  setTimeout(() => d.remove(), 300);
+}
+function spawnRunDust(x, y, dir) {
+  const d = document.createElement('div');
+  d.className = 'run-dust';
+  d.style.backgroundImage = `url("${dustUrl(HEROES[heroIdx])}")`;
+  d.style.left = (x + 10 - dir * 16) + 'px';
+  d.style.top = (y + 18) + 'px';
+  d.style.transform = `scaleX(${dir})`;
+  layers.fx.appendChild(d);
+  setTimeout(() => d.remove(), 320);
+}
+function spawnDjDust(x, y) {
+  const d = document.createElement('div');
+  d.className = 'dj-dust';
+  d.style.backgroundImage = `url("${djDustUrl(HEROES[heroIdx])}")`;
+  d.style.left = (x + 4) + 'px';
+  d.style.top = (y + 16) + 'px';
   layers.fx.appendChild(d);
   setTimeout(() => d.remove(), 300);
 }
@@ -577,16 +616,12 @@ function drawPlayer(dt) {
   playerEl.style.backgroundPosition = `${-f * 64}px 0`;
 }
 
-function respawn() {
-  dashT = 0; dashCd = 0; crouching = false; P.h = STAND_H; P.oy = STAND_OY;
-  playerEl.classList.remove('dash', 'crouch');
-  P.x = cp.cx - P.ox - P.w / 2; P.y = cp.surf - P.h - P.oy; P.vx = P.vy = 0; P.on = true;
-  lavaY = cp.surf + Math.max(cp.drop, lavaSpeed() * 5);
-  state = 'play'; $('msg').style.display = 'none';
-}
 function newGame() {
-  buildLevel(); cp = { cx: 480, surf: 0, drop: 450 }; cpCount = 0; bestM = 0; playTime = 0; coins = 0; stars = 0;
-  camY = -380; respawn();
+  buildLevel(); bestM = 0; playTime = 0; coins = 0; stars = 0; camY = -380;
+  dashT = 0; dashCd = 0; crouching = false; runDustT = 0; P.h = STAND_H; P.oy = STAND_OY;
+  playerEl.classList.remove('dash', 'crouch');
+  P.x = 480 - P.ox - P.w / 2; P.y = -P.h - P.oy; P.vx = P.vy = 0; P.on = true;
+  lavaY = 450; state = 'play'; $('msg').style.display = 'none';
 }
 
 /* ---------- input ---------- */
@@ -596,7 +631,7 @@ addEventListener('keydown', e => {
   if (state === 'menu') { if (menuKey(e.code)) { swallow.add(e.code); e.preventDefault(); } return; }
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if ((e.code === 'KeyR' || e.code === 'Enter') && state === 'dead') respawn();
+  if ((e.code === 'KeyR' || e.code === 'Enter') && state === 'dead') newGame();
   if (e.code === 'KeyH') document.body.classList.toggle('debug');
 });
 addEventListener('keyup', e => { keys[e.code] = false; swallow.delete(e.code); });
@@ -606,7 +641,7 @@ const hold = (id, code) => {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => keys[code] = false));
 };
 hold('bl', 'ArrowLeft'); hold('br', 'ArrowRight'); hold('bj', 'Space');
-$('again').onclick = respawn;
+$('again').onclick = newGame;
 
 /* ---------- parallax background (images from Background/Bright) ---------- */
 const BG = [
@@ -793,7 +828,16 @@ function frame(now) {
       else if (jumpPressed && jumpsLeft > 0 && coyote <= 0) {                   // double jump (press jump again in the air)
         P.vy = -JUMP * 0.92; jumpsLeft--;
         playerEl.classList.remove('dj'); void playerEl.offsetWidth; playerEl.classList.add('dj');
+        spawnDjDust(P.x, P.y);
       }
+    }
+
+    // running dust particles on the ground
+    if (P.on && Math.abs(P.vx) > 40 && dashT <= 0 && !crouching) {
+      runDustT -= dt;
+      if (runDustT <= 0) { spawnRunDust(P.x, P.y, P.face); runDustT = 0.18; }
+    } else {
+      runDustT = 0;
     }
 
     // horizontal move, blocked by solid structures
@@ -825,22 +869,26 @@ function frame(now) {
     const hb = hitbox(), sm = { x: hb.x + 3, y: hb.y + 3, w: hb.w - 6, h: hb.h - 6 };
     const burned = hzs.some(h => overlap(sm, h));
 
-    // checkpoints
+    // landmark gnomes (wayfinding only; no checkpoint respawn)
     for (const p of near) {
       const g = p.gnome;
       if (g && !g.on && overlap(hb, g)) {
         g.on = true; g.el.classList.add('on');
-        cp = { cx: g.cx, surf: g.surf, drop: 420 }; cpCount++; toast('Checkpoint reached');
+        toast('Keep climbing!');
       }
     }
 
-    // collect coins and stars
+    // collect coins (for shop) and stars (for final score bonus)
     for (const p of near) for (const it of p.items) {
       if (!it.got && overlap(hb, it)) {
         it.got = true;
-        const pts = it.kind === 'star' ? 50 : 10;
-        if (it.kind === 'star') stars++; else coins++;
-        popItem(it, pts);
+        if (it.kind === 'star') {
+          stars++;
+          popItem(it, '+50★');
+        } else {
+          coins++; coinBank++; saveProgress();
+          popItem(it, '+1');
+        }
       }
     }
 
@@ -852,15 +900,16 @@ function frame(now) {
       return true;
     });
 
-    if (burned || P.y + P.oy + P.h - 10 > lavaY) {
-      state = 'dead';
-      $('sub').textContent = 'Score: ' + score() + '   Best height: ' + bestM + ' m';
-      $('msg').style.display = 'flex';
-    }
     const m = Math.max(0, Math.floor(-(P.y + P.oy + P.h) / 32));
     if (m > bestM) bestM = m;
-    $('h').textContent = m; $('score').textContent = score(); $('coins').textContent = coins;
-    $('stars').textContent = stars; $('cps').textContent = cpCount;
+    if (burned || P.y + P.oy + P.h - 10 > lavaY) {
+      state = 'dead';
+      $('sub').textContent = `Height: ${bestM} m  +  Star Bonus: ${starBonus()} (${stars}★)  =  Final Score: ${score()}`;
+      $('sub2').textContent = `Coins collected: +${coins}   (Total bank: ${coinBank})`;
+      $('msg').style.display = 'flex';
+    }
+    $('h').textContent = m; $('score').textContent = score(); $('coins').textContent = coinBank;
+    $('stars').textContent = stars;
   }
 
   updateFx(dt);
@@ -877,28 +926,73 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-/* ---------- menu and character select ---------- */
+/* ---------- menu, character select, and shop ---------- */
 let screen = 'title';
-const cardsEl = $('cards');
-HEROES.forEach((h, i) => {
-  const c = document.createElement('div'); c.className = 'card';
-  c.style.setProperty('--idle', `url("${sheetUrl(h, 'idle')}")`);
-  c.style.setProperty('--run', `url("${sheetUrl(h, 'run')}")`);
-  c.innerHTML = '<div class="sp"></div><div class="nm"></div>';
-  c.lastChild.textContent = h.name;
-  c.onclick = () => pickHero(i);
-  cardsEl.appendChild(c);
-});
+const cardsEl = $('cards'), shopCardsEl = $('shopCards');
+
+function renderHeroCards() {
+  cardsEl.innerHTML = '';
+  HEROES.forEach((h, i) => {
+    const own = unlocked.has(i);
+    const c = document.createElement('div');
+    c.className = 'card' + (own ? '' : ' locked') + (i === heroIdx ? ' sel' : '');
+    c.style.setProperty('--idle', `url("${sheetUrl(h, 'idle')}")`);
+    c.style.setProperty('--run', `url("${sheetUrl(h, 'run')}")`);
+    c.innerHTML = `<div class="sp"></div><div class="nm"></div>${own ? '<div class="owned">Unlocked</div>' : `<div class="price"><i class="ico coin"></i> ${h.cost}</div>`}`;
+    c.querySelector('.nm').textContent = h.name;
+    c.onclick = () => {
+      if (unlocked.has(i)) pickHero(i);
+      else showScreen('shop');
+    };
+    cardsEl.appendChild(c);
+  });
+}
+
+function renderShop() {
+  $('shopCoins').textContent = coinBank;
+  shopCardsEl.innerHTML = '';
+  HEROES.forEach((h, i) => {
+    const own = unlocked.has(i);
+    const c = document.createElement('div');
+    c.className = 'card' + (own ? '' : ' locked') + (i === heroIdx ? ' sel' : '');
+    c.style.setProperty('--idle', `url("${sheetUrl(h, 'idle')}")`);
+    c.style.setProperty('--run', `url("${sheetUrl(h, 'run')}")`);
+    c.innerHTML = `<div class="sp"></div><div class="nm"></div>${own ? '<div class="owned">Owned</div>' : `<div class="price"><i class="ico coin"></i> Buy: ${h.cost}</div>`}`;
+    c.querySelector('.nm').textContent = h.name;
+    c.onclick = () => {
+      if (unlocked.has(i)) {
+        pickHero(i);
+        $('shopMsg').textContent = `${h.name} selected!`;
+      } else if (coinBank >= h.cost) {
+        coinBank -= h.cost;
+        unlocked.add(i);
+        saveProgress();
+        pickHero(i);
+        $('shopMsg').textContent = `Unlocked ${h.name}!`;
+      } else {
+        $('shopMsg').textContent = `Need ${h.cost - coinBank} more coins to unlock ${h.name}!`;
+      }
+      renderShop();
+    };
+    shopCardsEl.appendChild(c);
+  });
+}
+
 function pickHero(i) {
-  heroIdx = (i + HEROES.length) % HEROES.length; animName = '';
-  [...cardsEl.children].forEach((c, k) => c.classList.toggle('sel', k === heroIdx));
+  const idx = (i + HEROES.length) % HEROES.length;
+  if (!unlocked.has(idx)) return;
+  heroIdx = idx; animName = '';
   $('mascot').style.setProperty('--idle', `url("${sheetUrl(HEROES[heroIdx], 'idle')}")`);
   try { localStorage.setItem('lavaHero', heroIdx); } catch (e) {}
+  renderHeroCards();
 }
 function showScreen(name) {
   screen = name; $('how').classList.add('hidden');
   $('title-screen').classList.toggle('hidden', name !== 'title');
   $('pick-screen').classList.toggle('hidden', name !== 'pick');
+  $('shop-screen').classList.toggle('hidden', name !== 'shop');
+  if (name === 'pick') renderHeroCards();
+  if (name === 'shop') { $('shopMsg').textContent = ''; renderShop(); }
 }
 function goToMenu() {
   state = 'menu'; $('msg').style.display = 'none'; music.playbackRate = 1;
@@ -911,15 +1005,31 @@ function menuKey(code) {
   if (screen === 'title') {
     if (code === 'Escape' && !$('how').classList.contains('hidden')) { $('how').classList.add('hidden'); return true; }
     if (go) { showScreen('pick'); return true; }
+  } else if (screen === 'shop') {
+    if (code === 'Escape' || code === 'Backspace') { showScreen('title'); return true; }
   } else {
-    if (code === 'ArrowLeft' || code === 'KeyA') { pickHero(heroIdx - 1); return true; }
-    if (code === 'ArrowRight' || code === 'KeyD') { pickHero(heroIdx + 1); return true; }
+    if (code === 'ArrowLeft' || code === 'KeyA') {
+      for (let step = 1; step <= HEROES.length; step++) {
+        const cand = (heroIdx - step + HEROES.length) % HEROES.length;
+        if (unlocked.has(cand)) { pickHero(cand); break; }
+      }
+      return true;
+    }
+    if (code === 'ArrowRight' || code === 'KeyD') {
+      for (let step = 1; step <= HEROES.length; step++) {
+        const cand = (heroIdx + step) % HEROES.length;
+        if (unlocked.has(cand)) { pickHero(cand); break; }
+      }
+      return true;
+    }
     if (go) { startGame(); return true; }
     if (code === 'Escape' || code === 'Backspace') { showScreen('title'); return true; }
   }
   return false;
 }
 $('btnPlay').onclick = () => showScreen('pick');
+$('btnShop').onclick = () => showScreen('shop');
+$('btnShopBack').onclick = () => showScreen('title');
 $('btnHow').onclick = () => $('how').classList.toggle('hidden');
 $('how').onclick = () => $('how').classList.add('hidden');
 $('btnBack').onclick = () => showScreen('title');

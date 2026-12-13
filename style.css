@@ -22,6 +22,12 @@ img,div{image-rendering:pixelated}
 .dash-dust{position:absolute;width:64px;height:64px;background-size:384px 64px;background-repeat:no-repeat;
   pointer-events:none;animation:dashDust .28s steps(6) forwards}
 @keyframes dashDust{from{background-position-x:0;opacity:.95}to{background-position-x:-384px;opacity:0}}
+.run-dust{position:absolute;width:44px;height:44px;background-size:264px 44px;background-repeat:no-repeat;
+  pointer-events:none;animation:runDust .3s steps(6) forwards}
+@keyframes runDust{from{background-position-x:0;opacity:.75}to{background-position-x:-264px;opacity:0}}
+.dj-dust{position:absolute;width:56px;height:56px;background-size:280px 56px;background-repeat:no-repeat;
+  pointer-events:none;animation:djDust .28s steps(5) forwards}
+@keyframes djDust{from{background-position-x:0;opacity:.9}to{background-position-x:-280px;opacity:0}}
 
 /* checkpoint gnome: grey until touched */
 .gnome{background:url(Details/marker_statue3.png);filter:grayscale(1) brightness(.55)}
@@ -31,12 +37,16 @@ img,div{image-rendering:pixelated}
 /* animated torches (frames from the zip) */
 .torch1{width:64px;height:64px;animation:torch1 .5s step-end infinite}
 .torch2{width:64px;height:64px;animation:torch2 .5s step-end infinite}
+.torch3{width:64px;height:64px;animation:torch3 .5s step-end infinite}
 @keyframes torch1{
   0%{background-image:url(Details/torch1_1.png)}25%{background-image:url(Details/torch1_2.png)}
   50%{background-image:url(Details/torch1_3.png)}75%{background-image:url(Details/torch1_4.png)}}
 @keyframes torch2{
   0%{background-image:url(Details/torch2_1.png)}25%{background-image:url(Details/torch2_2.png)}
   50%{background-image:url(Details/torch2_3.png)}75%{background-image:url(Details/torch2_4.png)}}
+@keyframes torch3{
+  0%{background-image:url(Details/torch3_1.png)}25%{background-image:url(Details/torch3_2.png)}
+  50%{background-image:url(Details/torch3_3.png)}75%{background-image:url(Details/torch3_4.png)}}
 
 /* lava made only from the lava tiles in the zip: wavy surface tiles (3,4) over the plain fill (2) */
 #lava{position:absolute;left:0;width:960px;height:3000px;z-index:1000000002;overflow:hidden}
@@ -139,9 +149,9 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 .menu-torch-l{left:110px;top:155px;transform:scale(1.25)}
 .menu-torch-r{right:110px;top:155px;transform:scale(1.25)}
 
-#title-screen,#pick-screen{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center}
+#title-screen,#pick-screen,#shop-screen{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center}
 #title-screen{padding-top:26px}
-#pick-screen{padding-top:20px}
+#pick-screen,#shop-screen{padding-top:20px}
 
 .logo-wrap{display:flex;align-items:center;gap:18px}
 .menu-float-l,.menu-float-r{width:36px;height:36px;background-size:36px 36px;animation-duration:.8s}
@@ -175,6 +185,7 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 .btn.big{font-size:34px;padding:12px 40px}
 .btn.green{background:var(--green);border-color:var(--green-d)}
 .btn.blue{background:var(--blue);border-color:var(--blue-d)}
+.btn.gold{background:#e69500;border-color:#a86200}
 .btn.gray{background:#fff;color:var(--ink);border-color:var(--edge)}
 
 /* speech bubble */
@@ -189,8 +200,8 @@ button{font-size:22px;padding:10px 26px;margin-top:16px;border:0;border-radius:1
 kbd{display:inline-block;min-width:24px;padding:0 8px;border:2px solid var(--edge);border-bottom-width:4px;border-radius:8px;
   background:#fff;font:700 17px/1.4 inherit;color:var(--ink)}
 
-/* hero cards */
-#cards{display:flex;gap:26px;margin-top:34px}
+/* hero cards & shop */
+#cards,#shopCards{display:flex;gap:26px;margin-top:28px}
 .card{position:relative;width:200px;height:224px;box-sizing:border-box;border:5px solid rgba(255,255,255,.35);border-radius:22px;
   background:rgba(24,18,36,.78);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:12px;
   cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.45);transition:transform .12s,border-color .12s,background .12s}
@@ -201,6 +212,12 @@ kbd{display:inline-block;min-width:24px;padding:0 8px;border:2px solid var(--edg
 .card.sel{border-color:#FFD500;background:rgba(56,34,72,.9);box-shadow:0 6px 0 #8a4b00,0 0 0 5px rgba(255,213,0,.35);
   transform:translateY(-10px)}
 .card.sel .nm{color:#FFD500}
+.card.locked{opacity:.78;border-color:rgba(255,255,255,.2)}
+.card.locked .sp{filter:grayscale(.85) brightness(.65)}
+.card .price{margin-top:4px;font-size:16px;font-weight:800;color:#FFD500;display:flex;align-items:center;gap:4px}
+.card .owned{margin-top:4px;font-size:15px;font-weight:800;color:#7cf27c}
+#shopCards .card{height:242px}
+#shopMsg{min-height:26px;margin-top:10px;font-size:18px;font-weight:800;color:#FFD500;text-shadow:0 2px 4px #000}
 
 /* lava strip along the bottom of the menu, from the lava tiles */
 .menu-lava{position:absolute;left:0;right:0;bottom:0;height:84px;pointer-events:none;
